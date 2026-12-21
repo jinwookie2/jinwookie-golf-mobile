@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Jinwookie Golf",
+    "slug": "jinwookie-golf-mobile",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.jinwookie2.golf",
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      ["expo-location", { "isAndroidForegroundServiceEnabled": true }],
+      "expo-sqlite"
+    ],
+    "splash": { "backgroundColor": "#102e24" }
+  }
+}
