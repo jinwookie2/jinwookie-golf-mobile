@@ -1,7 +1,10 @@
+import { randomUUID } from "expo-crypto";
+import { readBag, saveBag, parseClub, type Club } from "./src/bag";
 import { saveRound, readRounds, deleteRound } from "./src/profiles";
 import React, { useState, useEffect } from "react";
 import {
   Alert,
+  TextInput,
   AppState,
   Pressable,
   View,
@@ -20,12 +23,14 @@ import { yards, walkYards, cancelShot, type Mark } from "./src/shots";
 import { gpsAccuracy } from "./src/accuracy";
 
 function Button({
+  hint,
   label,
   action,
   primary = false,
   disabled = false,
 }: {
   label: string;
+  hint?: string;
   action: () => void;
   primary?: boolean;
   disabled?: boolean;
@@ -33,6 +38,7 @@ function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={hint}
       disabled={disabled}
       onPress={action}
       style={({ pressed }) => [
@@ -49,7 +55,176 @@ function Button({
     </Pressable>
   );
 }
-const clubs = "DR 3W 5W 4H 5i 6i 7i 8i 9i PW GW SW LW".split(" ");
+function Bag({
+  clubs,
+  update,
+  close,
+}: {
+  clubs: Club[];
+  update: (clubs: Club[]) => void;
+  close: () => void;
+}) {
+  const [editing, edit] = useState<Club>();
+  const [name, label] = useState("");
+  const [carry, yards] = useState("");
+  const [loft, degrees] = useState("");
+  const [error, show] = useState("");
+  function begin(c: Club) {
+    edit(c);
+    label(c.name);
+    yards(c.carry?.toString() ?? "");
+    degrees(c.loft?.toString() ?? "");
+    show("");
+  }
+  function commit(next: Club[]) {
+    try {
+      update(next);
+      edit(undefined);
+      show("");
+    } catch {
+      show("Couldn’t save this bag. Try again.");
+    }
+  }
+  function move(index: number, offset: number) {
+    const next = [...clubs];
+    next.splice(index + offset, 0, ...next.splice(index, 1));
+    commit(next);
+  }
+  const message = error ? (
+    <Text accessibilityRole="alert" style={s.warn}>
+      {error}
+    </Text>
+  ) : null;
+  if (editing) {
+    const existing = clubs.some((c) => c.id === editing.id);
+    function save(id: string) {
+      try {
+        const club = parseClub(clubs, id, name, carry, loft);
+        commit(
+          existing
+            ? clubs.map((c) => (c.id === id ? club : c))
+            : [...clubs, club],
+        );
+      } catch (e) {
+        show((e as Error).message);
+      }
+    }
+    return (
+      <View style={s.hero}>
+        <Text style={s.title}>{existing ? "Edit club" : "Add club"}</Text>
+        <Text style={s.caption}>Club name</Text>
+        <TextInput
+          accessibilityLabel="Club name"
+          style={s.input}
+          maxLength={40}
+          value={name}
+          onChangeText={label}
+        />
+        <Text style={s.caption}>Carry · yards (optional)</Text>
+        <TextInput
+          accessibilityLabel="Carry in yards"
+          style={s.input}
+          keyboardType="number-pad"
+          value={carry}
+          onChangeText={yards}
+        />
+        <Text style={s.caption}>Loft · degrees (optional)</Text>
+        <TextInput
+          accessibilityLabel="Loft in degrees"
+          style={s.input}
+          keyboardType="decimal-pad"
+          value={loft}
+          onChangeText={degrees}
+        />
+        {message}
+        <View style={s.row}>
+          <Button
+            label="Cancel"
+            action={() => {
+              edit(undefined);
+              show("");
+            }}
+          />
+          <Button primary label="Save club" action={() => save(editing.id)} />
+        </View>
+        {existing && (
+          <Button
+            label="Remove club"
+            action={() =>
+              Alert.alert(
+                "Remove " + editing.name + "?",
+                "Previous shots will keep their club.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Remove",
+                    style: "destructive",
+                    onPress: () =>
+                      commit(clubs.filter((c) => c.id !== editing.id)),
+                  },
+                ],
+              )
+            }
+          />
+        )}
+      </View>
+    );
+  }
+  return (
+    <>
+      <Text style={s.title}>My Bag · {clubs.length}</Text>
+      <Text style={s.caption}>
+        Saved on this phone. Tap a club to edit it. Use the arrows to change
+        shot button order.
+      </Text>
+      <View style={s.row}>
+        <Button label="Done" action={close} />
+        <Button
+          primary
+          label="+ Add club"
+          action={() =>
+            begin({ id: randomUUID(), name: "", carry: null, loft: null })
+          }
+        />
+      </View>
+      {message}
+      {clubs.map((c, i) => (
+        <View key={c.id} style={s.row}>
+          <Pressable
+            accessibilityRole="button"
+            style={{ flex: 1, minHeight: 48, justifyContent: "center" }}
+            onPress={() => begin(c)}
+          >
+            <Text style={s.line}>{c.name}</Text>
+            <Text style={s.caption}>
+              {[
+                c.carry === null ? "" : c.carry + " yd",
+                c.loft === null ? "" : c.loft + "°",
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Edit"}
+            </Text>
+          </Pressable>
+          <View style={s.row}>
+            <Button
+              label="↑"
+              hint={"Move " + c.name + " up"}
+              disabled={!i}
+              action={() => move(i, -1)}
+            />
+            <Button
+              label="↓"
+              hint={"Move " + c.name + " down"}
+              disabled={i === clubs.length - 1}
+              action={() => move(i, 1)}
+            />
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
 const date = (id: string) => new Date(Number(id)).toLocaleDateString();
 function Trail({ points }: { points: ReturnType<typeof route> }) {
   const [width, measure] = useState(0);
@@ -106,6 +281,8 @@ function Trail({ points }: { points: ReturnType<typeof route> }) {
   );
 }
 function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
+  const [clubs, setClubs] = useState(() => readBag(db, owner, randomUUID));
+  const [bag, showBag] = useState(false);
   const [list, setList] = useState(() => readRounds(db, owner));
   const [round, open] = useState<Round | undefined>(() =>
     list.find((r) => !r.finished),
@@ -198,10 +375,23 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
       void stop().catch(() => {});
     };
   }, []);
+  if (bag)
+    return (
+      <Bag
+        clubs={clubs}
+        update={(next) => {
+          saveBag(db, owner, next);
+          setClubs(next);
+        }}
+        close={() => showBag(false)}
+      />
+    );
+  const manage = <Button label="My Bag" action={() => showBag(true)} />;
   if (!round)
     return (
       <>
         {account}
+        {manage}
         <Text style={s.kicker}>BERGEN COUNTY / NJ</Text>
         <Text style={s.title}>Play a round</Text>
         {courses.map((c) => (
@@ -288,13 +478,16 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
     persist(setMarks(r, next));
     setUndo(revert ? undefined : marks);
   }
-  function tap(name: string | null) {
+  function tap(club: Club | null) {
     if (!fix || Date.now() - Date.parse(fix.at) > 15000) {
       say("Wait for a fresh GPS reading.");
       return;
     }
     say("");
-    save([...marks, { ...fix, club: name ? { name, id: name } : null }]);
+    save([
+      ...marks,
+      { ...fix, club: club ? { name: club.name, id: club.id } : null },
+    ]);
   }
   function change(n: number) {
     const move = () => {
@@ -368,16 +561,20 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
               : "Tap your club before you swing."}
           </Text>
           <View style={s.row}>
+            {clubs.length === 0 && (
+              <Text style={s.caption}>Add a club to start tracking.</Text>
+            )}
             {clubs.map((c) => (
               <Button
-                key={c}
-                label={c}
-                primary={last?.club?.name === c}
+                key={c.id}
+                label={c.name}
+                primary={last?.club?.id === c.id}
                 action={() => tap(c)}
                 disabled={!fix}
               />
             ))}
           </View>
+          {manage}
           <View style={s.row}>
             <Button
               label="Undo"
@@ -526,6 +723,13 @@ export default function App() {
   );
 }
 const s = StyleSheet.create({
+  input: {
+    backgroundColor: "#10251e",
+    borderRadius: 12,
+    color: "#fffdf7",
+    fontSize: 18,
+    padding: 14,
+  },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
   button: {
     backgroundColor: "#30493e",
