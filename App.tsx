@@ -19,7 +19,14 @@ import * as Location from "expo-location";
 import { Account } from "./src/account";
 import courses from "./src/courses.json";
 import { db, point, route, record, stop, steps } from "./src/activity";
-import { startRound, setMarks, setScore, type Round } from "./src/round";
+import { Scoring, Scorecard } from "./src/Scoring";
+import {
+  startRound,
+  setMarks,
+  setScore,
+  minimum,
+  type Round,
+} from "./src/round";
 import { yards, walkYards, cancelShot, type Mark } from "./src/shots";
 import { gpsAccuracy } from "./src/accuracy";
 
@@ -316,7 +323,16 @@ function Trail({ points }: { points: ReturnType<typeof route> }) {
     </View>
   );
 }
-function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
+function Golf({
+  owner,
+  account,
+  scroll,
+}: {
+  owner: string;
+  account: React.ReactNode;
+  scroll: React.RefObject<ScrollView | null>;
+}) {
+  const [tab, selectTab] = useState("GPS & Shots");
   const [bag, showBag] = useState(false);
   const sync = useBag(owner, bag);
   const { clubs } = sync;
@@ -336,6 +352,9 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
   const [walk, setWalk] = useState<ReturnType<typeof route>>([]);
   const [count, setCount] = useState(0);
   const id = round?.id;
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [scroll, id, round?.hole, tab, bag]);
   useEffect(() => {
     if (!id) return;
     const refresh = () => {
@@ -521,12 +540,14 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
       { ...fix, club: club ? { name: club.name, id: club.id } : null },
     ]);
   }
-  function change(n: number) {
+  function change(n: number, scoring = false) {
     const move = () => {
       setUndo(undefined);
+      if (scoring) selectTab("Scoring");
+      else selectTab("GPS & Shots");
       persist({ ...r, hole: n });
     };
-    if (last?.club && !r.finished)
+    if (n !== h && last?.club && !r.finished)
       Alert.alert(
         "Shot still active",
         "Return to this hole to finish or cancel it.",
@@ -545,6 +566,7 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
             activity(async () => {
               await pause();
               setGps(false);
+              selectTab("GPS & Shots");
               open(undefined);
             })
           }
@@ -557,118 +579,157 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
       <Text style={s.title}>
         Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
       </Text>
-      {!r.finished && (
+      <View style={s.row}>
+        {["GPS & Shots", "Scoring", "Scorecard"].map((t) => (
+          <Button
+            key={t}
+            label={t}
+            primary={t === tab}
+            action={() => selectTab(t)}
+          />
+        ))}
+      </View>
+      {tab === "Scorecard" ? (
+        <Scorecard r={r} choose={(n) => change(n, true)} />
+      ) : (
         <>
-          <View style={s.hero}>
-            <Text style={s.kicker}>
-              {last?.club
-                ? last.club.name + "   /   TRACKING"
-                : "SHOT DISTANCE"}
-            </Text>
-            <Text style={s.meter}>
-              {last?.club && fix ? Math.round(yards(last, fix)) : "—"}
-              <Text style={s.caption}> yd</Text>
-            </Text>
-            <Text style={s.caption}>
-              {fresh
-                ? quality + "  ·  ±" + Math.ceil(fresh.accuracyMeters) + " m"
-                : gps
-                  ? "Finding GPS…"
-                  : "Location off"}
-            </Text>
-            {quality === "Weak" && (
-              <Text style={s.warn}>Wait for accuracy of 20 m or better.</Text>
-            )}
+          {tab === "Scoring" ? (
+            <Scoring r={r} save={persist} />
+          ) : (
+            <>
+              {!r.finished && (
+                <>
+                  <View style={s.hero}>
+                    <Text style={s.kicker}>
+                      {last?.club
+                        ? last.club.name + "   /   TRACKING"
+                        : "SHOT DISTANCE"}
+                    </Text>
+                    <Text style={s.meter}>
+                      {last?.club && fix ? Math.round(yards(last, fix)) : "—"}
+                      <Text style={s.caption}> yd</Text>
+                    </Text>
+                    <Text style={s.caption}>
+                      {fresh
+                        ? quality +
+                          "  ·  ±" +
+                          Math.ceil(fresh.accuracyMeters) +
+                          " m"
+                        : gps
+                          ? "Finding GPS…"
+                          : "Location off"}
+                    </Text>
+                    {quality === "Weak" && (
+                      <Text style={s.warn}>
+                        Wait for accuracy of 20 m or better.
+                      </Text>
+                    )}
+                    <Button
+                      label={gps ? "Stop live GPS" : "Enable GPS"}
+                      action={() => {
+                        say("");
+                        setGps(!gps);
+                      }}
+                    />
+                  </View>
+                  <Text style={s.caption}>
+                    {last?.club
+                      ? "At the ball, tap the next club or finish."
+                      : "Tap your club before you swing."}
+                  </Text>
+                  <View style={s.row}>
+                    {clubs.length === 0 && (
+                      <Text style={s.caption}>
+                        Add a club to start tracking.
+                      </Text>
+                    )}
+                    {clubs.map((c) => (
+                      <Button
+                        key={c.id}
+                        label={c.name}
+                        primary={last?.club?.id === c.id}
+                        action={() => tap(c)}
+                        disabled={!fix}
+                      />
+                    ))}
+                  </View>
+                  {manage}
+                  <View style={s.row}>
+                    <Button
+                      label="Undo"
+                      disabled={!marks.length && !undo?.length}
+                      action={() => save(undo ?? marks.slice(0, -1), true)}
+                    />
+                    {last?.club && (
+                      <>
+                        <Button
+                          label="Cancel shot"
+                          action={() => save(cancelShot(marks))}
+                        />
+                        <Button
+                          primary
+                          label="Finish shot"
+                          disabled={!fix}
+                          action={() => tap(null)}
+                        />
+                      </>
+                    )}
+                  </View>
+                </>
+              )}
+              {marks.map((m, i) =>
+                m.club && marks[i + 1] ? (
+                  <Text style={s.line} key={i}>
+                    {m.club.name} · {Math.round(yards(m, marks[i + 1]))} yd
+                  </Text>
+                ) : null,
+              )}
+              <View style={s.row}>
+                <Text style={s.line}>Score {r.scores[h] ?? "—"}</Text>
+                {!r.finished && (
+                  <>
+                    <Button
+                      label="−"
+                      disabled={
+                        !r.scores[h] ||
+                        (r.scores[h] > 1 &&
+                          r.scores[h] <= minimum(r.details?.[h])) ||
+                        (r.scores[h] === 1 && !!r.details?.[h])
+                      }
+                      action={() =>
+                        persist(setScore(r, (r.scores[h] ?? 0) - 1))
+                      }
+                    />
+                    <Button
+                      label="+"
+                      disabled={r.scores[h] === 99}
+                      action={() =>
+                        persist(setScore(r, (r.scores[h] ?? 0) + 1))
+                      }
+                    />
+                  </>
+                )}
+              </View>
+            </>
+          )}
+          <View style={s.row}>
             <Button
-              label={gps ? "Stop live GPS" : "Enable GPS"}
-              action={() => {
-                say("");
-                setGps(!gps);
-              }}
+              label="Previous"
+              action={() => change(h - 1)}
+              disabled={h === 1}
+            />
+            <Button
+              label="Next hole"
+              action={() => change(h + 1)}
+              disabled={h === r.tee.pars.length}
             />
           </View>
           <Text style={s.caption}>
-            {last?.club
-              ? "At the ball, tap the next club or finish."
-              : "Tap your club before you swing."}
+            {Object.keys(r.scores).length} scored ·{" "}
+            {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
           </Text>
-          <View style={s.row}>
-            {clubs.length === 0 && (
-              <Text style={s.caption}>Add a club to start tracking.</Text>
-            )}
-            {clubs.map((c) => (
-              <Button
-                key={c.id}
-                label={c.name}
-                primary={last?.club?.id === c.id}
-                action={() => tap(c)}
-                disabled={!fix}
-              />
-            ))}
-          </View>
-          {manage}
-          <View style={s.row}>
-            <Button
-              label="Undo"
-              disabled={!marks.length && !undo?.length}
-              action={() => save(undo ?? marks.slice(0, -1), true)}
-            />
-            {last?.club && (
-              <>
-                <Button
-                  label="Cancel shot"
-                  action={() => save(cancelShot(marks))}
-                />
-                <Button
-                  primary
-                  label="Finish shot"
-                  disabled={!fix}
-                  action={() => tap(null)}
-                />
-              </>
-            )}
-          </View>
         </>
       )}
-      {marks.map((m, i) =>
-        m.club && marks[i + 1] ? (
-          <Text style={s.line} key={i}>
-            {m.club.name} · {Math.round(yards(m, marks[i + 1]))} yd
-          </Text>
-        ) : null,
-      )}
-      <View style={s.row}>
-        <Button
-          label="Previous"
-          action={() => change(h - 1)}
-          disabled={h === 1}
-        />
-        <Button
-          label="Next hole"
-          action={() => change(h + 1)}
-          disabled={h === r.tee.pars.length}
-        />
-      </View>
-      <View style={s.row}>
-        <Text style={s.line}>Score {r.scores[h] ?? "—"}</Text>
-        {!r.finished && (
-          <>
-            <Button
-              label="−"
-              disabled={!r.scores[h]}
-              action={() => persist(setScore(r, (r.scores[h] ?? 0) - 1))}
-            />
-            <Button
-              label="+"
-              action={() => persist(setScore(r, (r.scores[h] ?? 0) + 1))}
-            />
-          </>
-        )}
-      </View>
-      <Text style={s.caption}>
-        {Object.keys(r.scores).length} scored ·{" "}
-        {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
-      </Text>
       <View style={s.hero}>
         <Text style={s.kicker}>ROUND ACTIVITY</Text>
         {!!walk.length && <Trail points={walk} />}
@@ -720,6 +781,7 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
                       await pause();
                       setGps(false);
                       persist({ ...r, finished: true });
+                      selectTab("GPS & Shots");
                       open(undefined);
                     }),
                 },
@@ -732,6 +794,7 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
   );
 }
 export default function App() {
+  const scroll = React.useRef<ScrollView>(null);
   useEffect(() => {
     void stop().catch(() => {});
   }, []);
@@ -740,13 +803,19 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: "#10251e" }}>
         <StatusBar barStyle="light-content" />
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 18, gap: 12, paddingBottom: 48 }}
         >
           <Text style={s.kicker}>⚑ JINWOOKIE GOLF</Text>
           <Account
             play={(owner, account) => (
-              <Golf key={owner} owner={owner} account={account} />
+              <Golf
+                scroll={scroll}
+                key={owner}
+                owner={owner}
+                account={account}
+              />
             )}
           />
         </ScrollView>
