@@ -24,7 +24,10 @@ test("upgrade preserves guest rounds and isolates accounts, including route dele
   prepareRounds(db);
   saveRound(db, "alice", { id: "2" });
   saveRound(db, "bob", { id: "3" });
-  assert.deepEqual(readRounds(db, ""), [{ id: "1" }]);
+  assert.throws(() => readRounds(db, ""), /Sign in/);
+  assert.throws(() => saveRound(db, "", { id: "4" }), /Sign in/);
+  assert.throws(() => deleteRound(db, "", "1"), /Sign in/);
+  assert.equal(db.getAllSync("SELECT id FROM rounds WHERE owner=''")[0].id, "1");
   assert.deepEqual(readRounds(db, "alice"), [{ id: "2" }]);
   assert.deepEqual(readRounds(db, "bob"), [{ id: "3" }]);
   assert.throws(() => saveRound(db, "bob", { id: "2" }));

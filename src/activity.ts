@@ -68,13 +68,21 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
     }
   },
 );
+// Signing out can unmount the round while Android prompts for permission.
+let generation = 0;
 export async function stop() {
+  generation++;
+  await stopSensors();
+}
+
+async function stopSensors() {
   steps.stop();
   db.runSync("DELETE FROM session");
   if (await Location.hasStartedLocationUpdatesAsync(task))
     await Location.stopLocationUpdatesAsync(task);
 }
 export async function record(id: string) {
+  const request = ++generation;
   if (!(await Location.requestForegroundPermissionsAsync()).granted)
     throw Error("Allow precise location to record a walk.");
   if (Number(Platform.Version) >= 33)
@@ -82,7 +90,9 @@ export async function record(id: string) {
       PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
     );
   const motion = (await Pedometer.requestPermissionsAsync()).granted;
-  await stop();
+  if (request !== generation) return false;
+  await stopSensors();
+  if (request !== generation) return false;
   db.runSync("INSERT INTO session VALUES(?,?)", id, Date.now());
   try {
     await Location.startLocationUpdatesAsync(task, {
@@ -95,6 +105,10 @@ export async function record(id: string) {
         killServiceOnDestroy: true,
       },
     });
+    if (request !== generation) {
+      await stopSensors();
+      return false;
+    }
     return motion && steps.start(id);
   } catch (e) {
     await stop();

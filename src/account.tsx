@@ -46,7 +46,7 @@ function Action({
   );
 }
 
-function Login({ guest }: { guest: () => void }) {
+function Login() {
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const [creating, setCreating] = useState(false);
@@ -102,7 +102,7 @@ function Login({ guest }: { guest: () => void }) {
       const attempt = creating ? signUp : signIn;
       if (attempt.status !== "complete") {
         setError(
-          "More verification is required. Use the website or play as a guest.",
+          "More verification is required. Use the website to complete verification.",
         );
         return;
       }
@@ -110,7 +110,7 @@ function Login({ guest }: { guest: () => void }) {
       if (result.error) setError("Sign-in could not finish. Please try again.");
     } catch {
       setError(
-        "Could not connect to Clerk. Check your connection or play as a guest.",
+        "Could not connect to Clerk. Check your connection and try again.",
       );
     } finally {
       setBusy(false);
@@ -224,20 +224,16 @@ function Login({ guest }: { guest: () => void }) {
           setSent(false);
         }}
       />
-      <Action title="Play as guest" onPress={guest} />
-      <Text style={styles.body}>
-        Rounds stay on this phone. Select guest to see rounds from the earlier
-        app.
-      </Text>
+      <Text style={styles.body}>Rounds are saved on this phone.</Text>
     </View>
   );
 }
 
-function Session({ play, guest }: { play: Play; guest: () => void }) {
-  const { isSignedIn, userId, signOut } = useAuth();
+function Session({ play }: { play: Play }) {
+  const { isLoaded, isSignedIn, userId, signOut } = useAuth();
   const { user } = useUser();
   const [error, setError] = useState(false);
-  if (!isSignedIn || !userId) return <Login guest={guest} />;
+  if (!isLoaded || !isSignedIn || !userId) return <Login />;
   return play(
     userId,
     <View style={styles.panel}>
@@ -264,18 +260,9 @@ function Session({ play, guest }: { play: Play; guest: () => void }) {
 }
 
 export function Account({ play }: { play: Play }) {
-  const [guest, setGuest] = useState(false);
-  if (guest)
-    return play(
-      "",
-      <Action
-        title="Sign in · Guest rounds stay here"
-        onPress={() => setGuest(false)}
-      />,
-    );
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <Session play={play} guest={() => setGuest(true)} />
+      <Session play={play} />
     </ClerkProvider>
   );
 }
