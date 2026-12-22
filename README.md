@@ -1,6 +1,8 @@
 # Jinwookie Golf for Android
 
-An offline Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. The app uses a standard club list and saves separate local rounds. It does not sign into the website or sync with Neon.
+An offline Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign in with your web account email and a one-time code, create an account with an email and password, or play as a guest. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Rounds remain local to the selected profile and do not sync to Neon. Previous 0.1 rounds stay under Play as guest. The club list is standard.
+
+The default public Clerk key points to the same development instance as the website. For another instance, configure EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and enable the Native API, email codes and password registration. Never put a Clerk secret in the app.
 
 ## Test a round
 
@@ -10,7 +12,7 @@ An offline Expo field test for arm64 Android phones. Choose Overpeck or Rockleig
 
 The walk uses an Android location foreground service initiated while the app is visible. It does not request always-on location. Battery restrictions, killing the app, or rebooting may interrupt capture. GPS route mileage is approximate and includes cart travel. Step and route behavior requires testing on the target phone.
 
-Round data and precise coordinates are stored in app-private SQLite and step totals in private preferences. Android backup is disabled. Uninstalling clears this data. No account recovery is available.
+Round data and precise coordinates are stored in app-private SQLite and step totals in private preferences. Android backup is disabled. Uninstalling clears this data. Signing back in cannot recover deleted rounds.
 
 ## Build and install
 

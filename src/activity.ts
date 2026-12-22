@@ -1,3 +1,4 @@
+import { prepareRounds } from "./profiles";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import { openDatabaseSync } from "expo-sqlite";
@@ -17,10 +18,11 @@ const task = "golf-walk";
 export const db = openDatabaseSync("golf.db");
 db.execSync(`
 PRAGMA journal_mode = WAL;
-CREATE TABLE IF NOT EXISTS rounds(id TEXT PRIMARY KEY, body TEXT NOT NULL);
+
 CREATE TABLE IF NOT EXISTS walk(id TEXT, segment INTEGER, at INTEGER, lat REAL, lng REAL, accuracy REAL, PRIMARY KEY(id,at));
 CREATE TABLE IF NOT EXISTS session(id TEXT, since INTEGER);
 `);
+prepareRounds(db);
 export function point(p: Location.LocationObject): Mark {
   return {
     lat: p.coords.latitude,
