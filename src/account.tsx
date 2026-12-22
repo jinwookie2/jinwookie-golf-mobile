@@ -238,7 +238,8 @@ function Session({ play }: { play: Play }) {
     userId,
     <View style={styles.panel}>
       <Text style={styles.body}>
-        {user?.primaryEmailAddress?.emailAddress || "Signed in"} · Device only
+        {user?.primaryEmailAddress?.emailAddress || "Signed in"} · Rounds on
+        device
       </Text>
       {error && (
         <Text style={styles.body}>

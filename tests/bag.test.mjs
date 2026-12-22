@@ -40,3 +40,52 @@ test("club validation follows web bag limits", () => {
   ])
     assert.throws(() => parseClub([club], "2", ...args));
 });
+
+import { baseline, remember, reconcile } from "../src/bag.ts";
+import { bagRequest } from "../src/bagSync.ts";
+test("first sync, offline changes, conflict, lost acknowledgement and per-owner baselines", () => {
+  const sql = new DatabaseSync(":memory:");
+  const db = {
+    execSync: (s) => sql.exec(s),
+    getFirstSync: (s, ...p) => sql.prepare(s).get(...p),
+    runSync: (s, ...p) => sql.prepare(s).run(...p),
+  };
+  const starter = readBag(db, "a", () => crypto.randomUUID());
+  const phone = [starter[0]],
+    web = [starter[1]];
+  assert.equal(reconcile(starter, undefined, []), "download");
+  assert.equal(reconcile(phone, undefined, null), "upload");
+  assert.equal(reconcile(phone, undefined, web), "conflict");
+  remember(db, "a", starter);
+  assert.equal(baseline(db, "b"), undefined);
+  assert.equal(reconcile(phone, baseline(db, "a"), starter), "upload");
+  assert.equal(reconcile(starter, baseline(db, "a"), web), "download");
+  assert.equal(reconcile(phone, starter, web), "conflict");
+  assert.equal(reconcile(phone, starter, phone), "matched");
+  assert.equal(reconcile([], starter, starter), "upload");
+  assert.equal(reconcile(phone, web, web), "upload");
+  sql.close();
+});
+test("authenticated writes include snapshot and fail closed on network or server errors", async (t) => {
+  const options = [];
+  const signal = new AbortController().signal;
+  const call = () =>
+    bagRequest("user_a", async () => "fixture", signal, {
+      clubs: [],
+      expected: null,
+    });
+  t.mock.method(globalThis, "fetch", async (url, opts) => {
+    options.push(opts);
+    if (options.length === 1) throw Error("offline");
+    if (options.length === 2) return new Response(null, { status: 409 });
+    return Response.json({ clubs: [] });
+  });
+  await assert.rejects(call, /offline/);
+  await assert.rejects(call, /unavailable/);
+  assert.deepEqual(await call(), []);
+  assert.equal(options[0].headers.Authorization, "Bearer fixture");
+  assert.equal(options[0].headers["X-Golf-Account"], "user_a");
+  assert.deepEqual(JSON.parse(options[0].body), { clubs: [], expected: null });
+  await assert.rejects(() => bagRequest("a", async () => null, signal));
+  assert.equal(options.length, 3);
+});

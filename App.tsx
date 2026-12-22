@@ -1,5 +1,6 @@
 import { randomUUID } from "expo-crypto";
-import { readBag, saveBag, parseClub, type Club } from "./src/bag";
+import { useBag } from "./src/useBag";
+import { parseClub, type Club } from "./src/bag";
 import { saveRound, readRounds, deleteRound } from "./src/profiles";
 import React, { useState, useEffect } from "react";
 import {
@@ -55,16 +56,28 @@ function Button({
     </Pressable>
   );
 }
+function describeClub(c: Club) {
+  return [
+    c.name,
+    c.carry === null ? "" : c.carry + " yd",
+    c.loft === null ? "" : c.loft + "°",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 function Bag({
-  clubs,
-  update,
+  sync,
   close,
 }: {
-  clubs: Club[];
-  update: (clubs: Club[]) => void;
+  sync: ReturnType<typeof useBag>;
   close: () => void;
 }) {
-  const [editing, edit] = useState<Club>();
+  const { clubs, update, status, resolve, refresh, remote, setEditing } = sync;
+  const [editing, selectClub] = useState<Club>();
+  function edit(club?: Club) {
+    setEditing(!!club);
+    selectClub(club);
+  }
   const [name, label] = useState("");
   const [carry, yards] = useState("");
   const [loft, degrees] = useState("");
@@ -173,9 +186,32 @@ function Bag({
   return (
     <>
       <Text style={s.title}>My Bag · {clubs.length}</Text>
+      {status === "conflict" ? (
+        <View style={s.hero}>
+          <Text style={s.warn}>Choose which bag to keep on both devices.</Text>
+          <Text style={s.caption}>
+            Phone · {clubs.map(describeClub).join(", ") || "Empty"}
+          </Text>
+          <Text style={s.caption}>
+            Web · {remote?.map(describeClub).join(", ") || "Empty"}
+          </Text>
+          <View style={s.row}>
+            <Button label="Keep phone bag" action={() => resolve(true)} />
+            <Button label="Use web bag" action={() => resolve(false)} />
+          </View>
+        </View>
+      ) : (
+        <Text style={s.caption}>
+          {status === "saved"
+            ? "Synced with your account"
+            : status === "syncing"
+              ? "Syncing…"
+              : "Saved on this phone. Sync will retry."}
+        </Text>
+      )}
+      {status === "offline" && <Button label="Retry sync" action={refresh} />}
       <Text style={s.caption}>
-        Saved on this phone. Tap a club to edit it. Use the arrows to change
-        shot button order.
+        Tap a club to edit it. Use the arrows to change shot button order.
       </Text>
       <View style={s.row}>
         <Button label="Done" action={close} />
@@ -281,8 +317,9 @@ function Trail({ points }: { points: ReturnType<typeof route> }) {
   );
 }
 function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
-  const [clubs, setClubs] = useState(() => readBag(db, owner, randomUUID));
   const [bag, showBag] = useState(false);
+  const sync = useBag(owner, bag);
+  const { clubs } = sync;
   const [list, setList] = useState(() => readRounds(db, owner));
   const [round, open] = useState<Round | undefined>(() =>
     list.find((r) => !r.finished),
@@ -375,18 +412,13 @@ function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
       void stop().catch(() => {});
     };
   }, []);
-  if (bag)
-    return (
-      <Bag
-        clubs={clubs}
-        update={(next) => {
-          saveBag(db, owner, next);
-          setClubs(next);
-        }}
-        close={() => showBag(false)}
-      />
-    );
-  const manage = <Button label="My Bag" action={() => showBag(true)} />;
+  if (bag) return <Bag sync={sync} close={() => showBag(false)} />;
+  const manage = (
+    <Button
+      label={sync.status === "conflict" ? "My Bag · Choose version" : "My Bag"}
+      action={() => showBag(true)}
+    />
+  );
   if (!round)
     return (
       <>
