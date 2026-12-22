@@ -15,7 +15,12 @@ export function prepareRounds(db: SQLiteDatabase) {
   }
 }
 
+function requireOwner(owner: string) {
+  if (!owner?.trim()) throw Error("Sign in to access rounds.");
+}
+
 export function readRounds(db: SQLiteDatabase, owner: string) {
+  requireOwner(owner);
   return db
     .getAllSync<{ body: string }>(
       "SELECT body FROM rounds WHERE owner=? ORDER BY id DESC",
@@ -25,6 +30,7 @@ export function readRounds(db: SQLiteDatabase, owner: string) {
 }
 
 export function saveRound(db: SQLiteDatabase, owner: string, round: Round) {
+  requireOwner(owner);
   const result = db.runSync(
     "INSERT INTO rounds(id,body,owner) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body WHERE rounds.owner=excluded.owner",
     round.id,
@@ -35,6 +41,7 @@ export function saveRound(db: SQLiteDatabase, owner: string, round: Round) {
 }
 
 export function deleteRound(db: SQLiteDatabase, owner: string, id: string) {
+  requireOwner(owner);
   db.withTransactionSync(() => {
     if (
       !db.runSync("DELETE FROM rounds WHERE id=? AND owner=?", id, owner)

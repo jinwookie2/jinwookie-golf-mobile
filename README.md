@@ -1,6 +1,6 @@
 # Jinwookie Golf for Android
 
-An offline Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign in with your web account email and a one-time code, create an account with an email and password, or play as a guest. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Rounds remain local to the selected profile and do not sync to Neon. Previous 0.1 rounds stay under Play as guest. The club list is standard.
+An Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign-in is required to track rounds. Sign in with your web account email and a one-time code or create an account with an email and password. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Rounds remain local to the selected profile and do not sync to Neon. Earlier rounds without an account remain on the device and are inaccessible in the app. The club list is standard.
 
 The default public Clerk key points to the same development instance as the website. For another instance, configure EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and enable the Native API, email codes and password registration. Never put a Clerk secret in the app.
 
