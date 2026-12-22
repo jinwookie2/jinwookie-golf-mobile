@@ -1,3 +1,4 @@
+import { saveRound, readRounds, deleteRound } from "./src/profiles";
 import React, { useState, useEffect } from "react";
 import {
   Alert,
@@ -11,6 +12,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import * as Location from "expo-location";
+import { Account } from "./src/account";
 import courses from "./src/courses.json";
 import { db, point, route, record, stop, steps } from "./src/activity";
 import { startRound, setMarks, setScore, type Round } from "./src/round";
@@ -46,11 +48,6 @@ function Button({
       </Text>
     </Pressable>
   );
-}
-function readRounds() {
-  return db
-    .getAllSync<{ body: string }>("SELECT body FROM rounds ORDER BY id DESC")
-    .map((row) => JSON.parse(row.body) as Round);
 }
 const clubs = "DR 3W 5W 4H 5i 6i 7i 8i 9i PW GW SW LW".split(" ");
 const date = (id: string) => new Date(Number(id)).toLocaleDateString();
@@ -108,8 +105,8 @@ function Trail({ points }: { points: ReturnType<typeof route> }) {
     </View>
   );
 }
-function Golf() {
-  const [list, setList] = useState(readRounds);
+function Golf({ owner, account }: { owner: string; account: React.ReactNode }) {
+  const [list, setList] = useState(() => readRounds(db, owner));
   const [round, open] = useState<Round | undefined>(() =>
     list.find((r) => !r.finished),
   );
@@ -176,13 +173,9 @@ function Golf() {
     };
   }, [gps, id, round?.finished]);
   function persist(next: Round) {
-    db.runSync(
-      "INSERT OR REPLACE INTO rounds VALUES(?,?)",
-      next.id,
-      JSON.stringify(next),
-    );
+    saveRound(db, owner, next);
     open(next);
-    setList(readRounds());
+    setList(readRounds(db, owner));
   }
   async function activity(fn: () => Promise<void>) {
     setBusy(true);
@@ -201,11 +194,14 @@ function Golf() {
     setMotion(false);
   }
   useEffect(() => {
-    stop().catch(() => say("Check your recording notification."));
+    return () => {
+      void stop().catch(() => {});
+    };
   }, []);
   if (!round)
     return (
       <>
+        {account}
         <Text style={s.kicker}>BERGEN COUNTY / NJ</Text>
         <Text style={s.title}>Play a round</Text>
         {courses.map((c) => (
@@ -265,12 +261,9 @@ function Golf() {
                     {
                       text: "Delete",
                       onPress: () => {
-                        db.withTransactionSync(() => {
-                          db.runSync("DELETE FROM walk WHERE id=?", r.id);
-                          db.runSync("DELETE FROM rounds WHERE id=?", r.id);
-                        });
+                        deleteRound(db, owner, r.id);
                         steps.remove(r.id);
-                        setList(readRounds());
+                        setList(readRounds(db, owner));
                       },
                     },
                   ],
@@ -510,15 +503,23 @@ function Golf() {
   );
 }
 export default function App() {
+  useEffect(() => {
+    void stop().catch(() => {});
+  }, []);
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: "#10251e" }}>
         <StatusBar barStyle="light-content" />
         <ScrollView
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 18, gap: 12, paddingBottom: 48 }}
         >
           <Text style={s.kicker}>⚑ JINWOOKIE GOLF</Text>
-          <Golf />
+          <Account
+            play={(owner, account) => (
+              <Golf key={owner} owner={owner} account={account} />
+            )}
+          />
         </ScrollView>
       </SafeAreaView>
     </SafeAreaProvider>

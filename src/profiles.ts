@@ -1,0 +1,46 @@
+import type { SQLiteDatabase } from "expo-sqlite";
+import type { Round } from "./round";
+
+export function prepareRounds(db: SQLiteDatabase) {
+  db.execSync(
+    "CREATE TABLE IF NOT EXISTS rounds(id TEXT PRIMARY KEY, body TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '')",
+  );
+  // Preserve pre-login rounds as guest data without assigning them to the first login.
+  if (
+    !db
+      .getAllSync<{ name: string }>("PRAGMA table_info(rounds)")
+      .some((column) => column.name === "owner")
+  ) {
+    db.execSync("ALTER TABLE rounds ADD COLUMN owner TEXT NOT NULL DEFAULT ''");
+  }
+}
+
+export function readRounds(db: SQLiteDatabase, owner: string) {
+  return db
+    .getAllSync<{ body: string }>(
+      "SELECT body FROM rounds WHERE owner=? ORDER BY id DESC",
+      owner,
+    )
+    .map((row) => JSON.parse(row.body) as Round);
+}
+
+export function saveRound(db: SQLiteDatabase, owner: string, round: Round) {
+  const result = db.runSync(
+    "INSERT INTO rounds(id,body,owner) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body WHERE rounds.owner=excluded.owner",
+    round.id,
+    JSON.stringify(round),
+    owner,
+  );
+  if (!result.changes) throw Error("This round belongs to another profile.");
+}
+
+export function deleteRound(db: SQLiteDatabase, owner: string, id: string) {
+  db.withTransactionSync(() => {
+    if (
+      !db.runSync("DELETE FROM rounds WHERE id=? AND owner=?", id, owner)
+        .changes
+    )
+      throw Error("Round not found.");
+    db.runSync("DELETE FROM walk WHERE id=?", id);
+  });
+}
