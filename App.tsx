@@ -1,0 +1,562 @@
+import React, { useState, useEffect } from "react";
+import {
+  Alert,
+  AppState,
+  Pressable,
+  View,
+  ScrollView,
+  Text,
+  StatusBar,
+  StyleSheet,
+} from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import * as Location from "expo-location";
+import courses from "./src/courses.json";
+import { db, point, route, record, stop, steps } from "./src/activity";
+import { startRound, setMarks, setScore, type Round } from "./src/round";
+import { yards, walkYards, cancelShot, type Mark } from "./src/shots";
+import { gpsAccuracy } from "./src/accuracy";
+
+function Button({
+  label,
+  action,
+  primary = false,
+  disabled = false,
+}: {
+  label: string;
+  action: () => void;
+  primary?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPress={action}
+      style={({ pressed }) => [
+        s.button,
+        primary && { backgroundColor: "#b6eb99" },
+        (pressed || disabled) && { opacity: 0.42 },
+      ]}
+    >
+      <Text
+        style={{ fontWeight: "700", color: primary ? "#143626" : "#f7faf1" }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+function readRounds() {
+  return db
+    .getAllSync<{ body: string }>("SELECT body FROM rounds ORDER BY id DESC")
+    .map((row) => JSON.parse(row.body) as Round);
+}
+const clubs = "DR 3W 5W 4H 5i 6i 7i 8i 9i PW GW SW LW".split(" ");
+const date = (id: string) => new Date(Number(id)).toLocaleDateString();
+function Trail({ points }: { points: ReturnType<typeof route> }) {
+  const [width, measure] = useState(0);
+  const origin = points[0];
+  const cos = Math.cos((origin.lat * Math.PI) / 180);
+  const sample = points.filter(
+    (_, i) =>
+      i % Math.ceil(points.length / 400) === 0 || i === points.length - 1,
+  );
+  const xs = sample.map((p) => (p.lng - origin.lng) * cos),
+    ys = sample.map((p) => origin.lat - p.lat);
+  const left = Math.min(...xs),
+    top = Math.min(...ys);
+  const dx = Math.max(...xs) - left,
+    dy = Math.max(...ys) - top;
+  const scale = Math.min(
+    (width - 24) / Math.max(dx, 0.0001),
+    140 / Math.max(dy, 0.0001),
+  );
+  return (
+    <View>
+      <View
+        accessible
+        accessibilityLabel="GPS walking route, north up"
+        style={{ height: 164, backgroundColor: "#112d24", borderRadius: 16 }}
+        onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      >
+        {width > 24 &&
+          sample.map((p, i) => {
+            const end = i === sample.length - 1,
+              size = end || i === 0 ? 10 : 4;
+            return (
+              <View
+                key={p.at}
+                style={{
+                  position: "absolute",
+                  left: width / 2 + (xs[i] - left - dx / 2) * scale - size / 2,
+                  top: 82 + (ys[i] - top - dy / 2) * scale - size / 2,
+                  width: size,
+                  height: size,
+                  borderRadius: size,
+                  backgroundColor: end
+                    ? "#7acfff"
+                    : i === 0
+                      ? "#ffce86"
+                      : "#b6eb99",
+                }}
+              />
+            );
+          })}
+      </View>
+      <Text style={s.caption}>North up · Gold start · Blue latest</Text>
+    </View>
+  );
+}
+function Golf() {
+  const [list, setList] = useState(readRounds);
+  const [round, open] = useState<Round | undefined>(() =>
+    list.find((r) => !r.finished),
+  );
+  const [course, select] = useState(courses[0]);
+  const [gps, setGps] = useState(false);
+  const [reading, setReading] = useState<Mark>();
+  const [message, say] = useState("");
+  const [undo, setUndo] = useState<Mark[]>();
+  const [busy, setBusy] = useState(false);
+  const [walking, setWalking] = useState(false);
+  const [motion, setMotion] = useState(false);
+  const [time, tick] = useState(Date.now);
+  const [walk, setWalk] = useState<ReturnType<typeof route>>([]);
+  const [count, setCount] = useState(0);
+  const id = round?.id;
+  useEffect(() => {
+    if (!id) return;
+    const refresh = () => {
+      setWalk(route(id));
+      setCount(steps.count(id));
+    };
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [id]);
+  useEffect(() => {
+    if (!gps || !id || round?.finished) return;
+    let done = false,
+      watch: Location.LocationSubscription | undefined;
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    async function begin() {
+      if (!(await Location.requestForegroundPermissionsAsync()).granted)
+        throw Error();
+      if (done) return;
+      watch = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 1500,
+          distanceInterval: 0,
+        },
+        (p) => {
+          if (!done) setReading(point(p));
+        },
+      );
+      if (done) watch.remove();
+    }
+    begin().catch(() => {
+      if (!done) {
+        setGps(false);
+        say("Check precise location and GPS settings.");
+      }
+    });
+    return () => {
+      done = true;
+      watch?.remove();
+      clearInterval(timer);
+      setReading(undefined);
+    };
+  }, [gps, id, round?.finished]);
+  function persist(next: Round) {
+    db.runSync(
+      "INSERT OR REPLACE INTO rounds VALUES(?,?)",
+      next.id,
+      JSON.stringify(next),
+    );
+    open(next);
+    setList(readRounds());
+  }
+  async function activity(fn: () => Promise<void>) {
+    setBusy(true);
+    say("");
+    try {
+      await fn();
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Unable to update tracking.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function pause() {
+    await stop();
+    setWalking(false);
+    setMotion(false);
+  }
+  useEffect(() => {
+    stop().catch(() => say("Check your recording notification."));
+  }, []);
+  if (!round)
+    return (
+      <>
+        <Text style={s.kicker}>BERGEN COUNTY / NJ</Text>
+        <Text style={s.title}>Play a round</Text>
+        {courses.map((c) => (
+          <Button
+            key={c.id}
+            label={c.name}
+            primary={c.id === course.id}
+            action={() => select(c)}
+          />
+        ))}
+        <Text style={s.caption}>Start from a tee</Text>
+        {course.tees.map((t) => (
+          <Button
+            key={t.color}
+            label={
+              t.color.toUpperCase() +
+              "   ·   " +
+              t.yards.reduce((a, b) => a + b, 0) +
+              " yd"
+            }
+            action={() => {
+              setUndo(undefined);
+              say("");
+              persist(startRound(course.name, t));
+            }}
+          />
+        ))}
+        <Text style={s.title}>On this phone</Text>
+        {!list.length && (
+          <Text style={s.caption}>
+            Rounds, shots and walks stay on this device.
+          </Text>
+        )}
+        {list.map((r) => (
+          <View key={r.id} style={s.row}>
+            <Button
+              label={
+                date(r.id) +
+                " · " +
+                r.course.split(" ")[0] +
+                (r.finished ? " · Review" : " · Resume")
+              }
+              action={() => {
+                setUndo(undefined);
+                say("");
+                open(r);
+              }}
+            />
+            <Button
+              label="Delete"
+              action={() =>
+                Alert.alert(
+                  "Delete local round?",
+                  r.course + " including shots and route.",
+                  [
+                    { text: "Keep" },
+                    {
+                      text: "Delete",
+                      onPress: () => {
+                        db.withTransactionSync(() => {
+                          db.runSync("DELETE FROM walk WHERE id=?", r.id);
+                          db.runSync("DELETE FROM rounds WHERE id=?", r.id);
+                        });
+                        steps.remove(r.id);
+                        setList(readRounds());
+                      },
+                    },
+                  ],
+                )
+              }
+            />
+          </View>
+        ))}
+      </>
+    );
+  const r = round,
+    h = r.hole,
+    marks = r.marks[h] ?? [],
+    last = marks.at(-1);
+  const fresh =
+    gps && reading && time - Date.parse(reading.at) < 15000
+      ? reading
+      : undefined;
+  const quality = fresh && gpsAccuracy(fresh.accuracyMeters);
+  const fix = quality === "Weak" ? undefined : fresh;
+  function save(next: Mark[], revert = false) {
+    persist(setMarks(r, next));
+    setUndo(revert ? undefined : marks);
+  }
+  function tap(name: string | null) {
+    if (!fix || Date.now() - Date.parse(fix.at) > 15000) {
+      say("Wait for a fresh GPS reading.");
+      return;
+    }
+    say("");
+    save([...marks, { ...fix, club: name ? { name, id: name } : null }]);
+  }
+  function change(n: number) {
+    const move = () => {
+      setUndo(undefined);
+      persist({ ...r, hole: n });
+    };
+    if (last?.club && !r.finished)
+      Alert.alert(
+        "Shot still active",
+        "Return to this hole to finish or cancel it.",
+        [{ text: "Stay" }, { text: "Switch holes", onPress: move }],
+      );
+    else move();
+  }
+  const walked = walkYards(walk);
+  return (
+    <>
+      <View style={s.row}>
+        <Button
+          label="My rounds"
+          disabled={busy}
+          action={() =>
+            activity(async () => {
+              await pause();
+              setGps(false);
+              open(undefined);
+            })
+          }
+        />
+        <Text style={s.caption}>
+          {r.tee.color.toUpperCase()} · {date(r.id)}
+        </Text>
+      </View>
+      <Text style={s.caption}>{r.course}</Text>
+      <Text style={s.title}>
+        Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
+      </Text>
+      {!r.finished && (
+        <>
+          <View style={s.hero}>
+            <Text style={s.kicker}>
+              {last?.club
+                ? last.club.name + "   /   TRACKING"
+                : "SHOT DISTANCE"}
+            </Text>
+            <Text style={s.meter}>
+              {last?.club && fix ? Math.round(yards(last, fix)) : "—"}
+              <Text style={s.caption}> yd</Text>
+            </Text>
+            <Text style={s.caption}>
+              {fresh
+                ? quality + "  ·  ±" + Math.ceil(fresh.accuracyMeters) + " m"
+                : gps
+                  ? "Finding GPS…"
+                  : "Location off"}
+            </Text>
+            {quality === "Weak" && (
+              <Text style={s.warn}>Wait for accuracy of 20 m or better.</Text>
+            )}
+            <Button
+              label={gps ? "Stop live GPS" : "Enable GPS"}
+              action={() => {
+                say("");
+                setGps(!gps);
+              }}
+            />
+          </View>
+          <Text style={s.caption}>
+            {last?.club
+              ? "At the ball, tap the next club or finish."
+              : "Tap your club before you swing."}
+          </Text>
+          <View style={s.row}>
+            {clubs.map((c) => (
+              <Button
+                key={c}
+                label={c}
+                primary={last?.club?.name === c}
+                action={() => tap(c)}
+                disabled={!fix}
+              />
+            ))}
+          </View>
+          <View style={s.row}>
+            <Button
+              label="Undo"
+              disabled={!marks.length && !undo?.length}
+              action={() => save(undo ?? marks.slice(0, -1), true)}
+            />
+            {last?.club && (
+              <>
+                <Button
+                  label="Cancel shot"
+                  action={() => save(cancelShot(marks))}
+                />
+                <Button
+                  primary
+                  label="Finish shot"
+                  disabled={!fix}
+                  action={() => tap(null)}
+                />
+              </>
+            )}
+          </View>
+        </>
+      )}
+      {marks.map((m, i) =>
+        m.club && marks[i + 1] ? (
+          <Text style={s.line} key={i}>
+            {m.club.name} · {Math.round(yards(m, marks[i + 1]))} yd
+          </Text>
+        ) : null,
+      )}
+      <View style={s.row}>
+        <Button
+          label="Previous"
+          action={() => change(h - 1)}
+          disabled={h === 1}
+        />
+        <Button
+          label="Next hole"
+          action={() => change(h + 1)}
+          disabled={h === r.tee.pars.length}
+        />
+      </View>
+      <View style={s.row}>
+        <Text style={s.line}>Score {r.scores[h] ?? "—"}</Text>
+        {!r.finished && (
+          <>
+            <Button
+              label="−"
+              disabled={!r.scores[h]}
+              action={() => persist(setScore(r, (r.scores[h] ?? 0) - 1))}
+            />
+            <Button
+              label="+"
+              action={() => persist(setScore(r, (r.scores[h] ?? 0) + 1))}
+            />
+          </>
+        )}
+      </View>
+      <Text style={s.caption}>
+        {Object.keys(r.scores).length} scored ·{" "}
+        {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
+      </Text>
+      <View style={s.hero}>
+        <Text style={s.kicker}>ROUND ACTIVITY</Text>
+        {!!walk.length && <Trail points={walk} />}
+        <Text style={s.line}>
+          {motion || count ? count + " steps" : "Steps unavailable"} ·{" "}
+          {(walked / 1760).toFixed(2)} mi GPS
+        </Text>
+        {!r.finished && (
+          <>
+            <Text style={s.caption}>
+              {walking
+                ? "Recording on this phone, including while locked."
+                : "Record your walking route and steps until you stop or leave this round. GPS uses more battery."}
+            </Text>
+            <Button
+              disabled={busy}
+              label={walking ? "Stop walk" : "Record walk"}
+              action={() =>
+                activity(async () => {
+                  if (walking) return pause();
+                  const enabled = await record(r.id);
+                  setWalking(true);
+                  setMotion(enabled);
+                  if (!enabled)
+                    say(
+                      "Recording GPS only. Step sensor or permission unavailable.",
+                    );
+                })
+              }
+            />
+          </>
+        )}
+      </View>
+      {!!message && <Text style={s.warn}>{message}</Text>}
+      {!r.finished && (
+        <Button
+          label="Finish round"
+          disabled={busy}
+          action={() =>
+            Alert.alert(
+              "Finish round?",
+              "This stops recording and makes the round read-only.",
+              [
+                { text: "Keep playing" },
+                {
+                  text: "Finish",
+                  onPress: () =>
+                    activity(async () => {
+                      await pause();
+                      setGps(false);
+                      persist({ ...r, finished: true });
+                      open(undefined);
+                    }),
+                },
+              ],
+            )
+          }
+        />
+      )}
+    </>
+  );
+}
+export default function App() {
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: "#10251e" }}>
+        <StatusBar barStyle="light-content" />
+        <ScrollView
+          contentContainerStyle={{ padding: 18, gap: 12, paddingBottom: 48 }}
+        >
+          <Text style={s.kicker}>⚑ JINWOOKIE GOLF</Text>
+          <Golf />
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+const s = StyleSheet.create({
+  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  button: {
+    backgroundColor: "#30493e",
+    borderRadius: 13,
+    minHeight: 48,
+    minWidth: 56,
+    paddingHorizontal: 12,
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hero: { backgroundColor: "#1c4032", borderRadius: 22, padding: 18, gap: 8 },
+  kicker: {
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    color: "#b6eb99",
+  },
+  title: {
+    fontSize: 25,
+    fontWeight: "800",
+    letterSpacing: -0.6,
+    color: "#fffdf7",
+  },
+  meter: {
+    fontSize: 62,
+    fontWeight: "800",
+    letterSpacing: -2,
+    color: "#fffdf7",
+    fontVariant: ["tabular-nums"],
+  },
+  line: { fontSize: 18, fontWeight: "700", color: "#fffdf7" },
+  caption: { fontSize: 15, color: "#c3d7cd" },
+  warn: { fontSize: 15, color: "#ffcf87" },
+});
