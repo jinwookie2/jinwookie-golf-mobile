@@ -1,10 +1,15 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Round } from "./round";
+import { playedOn } from "./sync/snapshot.ts";
 
 export function prepareRounds(db: SQLiteDatabase) {
   db.execSync(
     "CREATE TABLE IF NOT EXISTS rounds(id TEXT PRIMARY KEY, body TEXT NOT NULL, owner TEXT NOT NULL DEFAULT '')",
   );
+  db.execSync(`CREATE TABLE IF NOT EXISTS round_links(
+    owner TEXT NOT NULL, id TEXT NOT NULL, remote TEXT NOT NULL,
+    state TEXT NOT NULL, PRIMARY KEY(owner,id), UNIQUE(owner,remote)
+  )`);
   // Preserve pre-login rounds as guest data without assigning them to the first login.
   if (
     !db
@@ -26,7 +31,8 @@ export function readRounds(db: SQLiteDatabase, owner: string) {
       "SELECT body FROM rounds WHERE owner=? ORDER BY id DESC",
       owner,
     )
-    .map((row) => JSON.parse(row.body) as Round);
+    .map((row) => JSON.parse(row.body) as Round)
+    .sort((a, b) => playedOn(b).localeCompare(playedOn(a)));
 }
 
 export function saveRound(db: SQLiteDatabase, owner: string, round: Round) {

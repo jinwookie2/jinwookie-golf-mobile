@@ -2,11 +2,12 @@ import React from "react";
 import { View, Text, Alert } from "react-native";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
-import courses from "../../courses.json";
+import type { Course } from "../../sync/snapshot";
 import { summary, startRound, type Round } from "../../round";
 import { date } from "./date";
-type Course = (typeof courses)[number];
+
 export function RoundList({
+  courses,
   course,
   select,
   list,
@@ -14,6 +15,7 @@ export function RoundList({
   resume,
   remove,
 }: {
+  courses: Course[];
   course: Course;
   select: (course: Course) => void;
   list: Round[];
@@ -45,14 +47,15 @@ export function RoundList({
             " yd"
           }
           action={() => {
-            start(startRound(course.name, t));
+            start({ ...startRound(course.name, t), courseId: course.id });
           }}
         />
       ))}
       <Text style={s.title}>Round history</Text>
       {!list.length && (
         <Text style={s.caption}>
-          Rounds, shots and walks stay on this device.
+          Rounds and shots sync to your account. Walks and steps stay on this
+          phone.
         </Text>
       )}
       {list.map((r) => {
@@ -64,7 +67,7 @@ export function RoundList({
         return (
           <View key={r.id} style={s.hero}>
             <Text style={s.kicker}>
-              {date(r.id)} · {r.tee.color.toUpperCase()} ·{" "}
+              {date(r)} · {r.tee.color.toUpperCase()} ·{" "}
               {r.finished ? "FINISHED" : "IN PROGRESS"}
             </Text>
             <Text style={s.line}>{r.course}</Text>
@@ -87,8 +90,9 @@ export function RoundList({
                 label="Delete"
                 action={() =>
                   Alert.alert(
-                    "Delete local round?",
-                    r.course + " including shots and route.",
+                    "Delete round everywhere?",
+                    r.course +
+                      " will be removed from your account and this phone, including its local walk and steps.",
                     [
                       { text: "Keep" },
                       {
