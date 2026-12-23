@@ -1,4 +1,4 @@
-import { Login } from "../components/account/Account";
+import { Login } from "../components/account/Login";
 import { Screen } from "../Screen";
 export default function SignIn() {
   return (
