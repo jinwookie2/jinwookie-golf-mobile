@@ -1,3 +1,4 @@
+import { golfClient, type RequestOptions } from "../golf.ts";
 import type { Data, Snapshot } from "./snapshot";
 type Entry = { id: string; version: string };
 export type RoundClient = {
@@ -12,12 +13,10 @@ export function client(
   token: () => Promise<string | null>,
   signal: AbortSignal,
 ): RoundClient {
-  const base = "https://jinwookie-golf-api.vercel.app/api/rounds";
+  const base = "https://jinwookie-golf-api.vercel.app";
   async function request(
     path: string,
-    method = "GET",
-    body?: unknown,
-    version?: string,
+    { method, body, ifMatch }: RequestOptions,
   ) {
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -35,21 +34,26 @@ export function client(
           Authorization: "Bearer " + jwt,
           "X-Golf-Account": owner,
           "Content-Type": "application/json",
-          ...(version ? { "If-Match": '"' + version + '"' } : {}),
+          ...(ifMatch ? { "If-Match": ifMatch } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
       });
-      if (response.status === 404 && method === "GET" && path.startsWith("/"))
-        return null;
+      // Consume the response while the request timeout is still active.
       if (response.status === 409) throw new Stale("Round changed");
-      if (!response.ok) throw Error("Round sync unavailable");
-      if (response.status === 204) return null;
-      return await response.json();
+      if (!response.ok && response.status !== 404)
+        throw Error("Round sync unavailable");
+      if (response.ok && response.status !== 204) {
+        return await response.json();
+      }
+      if (response.status === 404 && method !== "GET")
+        throw Error("Round not found");
+      return null;
     } finally {
       clearTimeout(timeout);
       signal.removeEventListener("abort", cancel);
     }
   }
+  const { rounds } = golfClient(request);
   function check(id: string, row: Snapshot) {
     if (
       row?.id !== id ||
@@ -59,16 +63,15 @@ export function client(
       !row.tee?.pars?.length
     )
       throw Error("Invalid round");
-    return row;
+    const { version, data, course, tee } = row;
+    return { id, version, data, course, tee };
   }
   return {
     async index() {
       const entries: Entry[] = [];
       let before: string | null = null;
       do {
-        const page = await request(
-          "?sync=1" + (before ? "&before=" + encodeURIComponent(before) : ""),
-        );
+        const page = await rounds.list(before);
         if (
           !Array.isArray(page?.rounds) ||
           page.rounds.some((r: Entry) => !r.id || !r.version) ||
@@ -76,26 +79,21 @@ export function client(
             (!page.rounds.length || (before && page.before >= before)))
         )
           throw Error("Invalid round index");
-        entries.push(...page.rounds);
+        for (const { id, version } of page.rounds)
+          entries.push({ id, version });
         before = page.before;
       } while (before);
       return entries;
     },
     async load(id) {
-      const row = await request("/" + encodeURIComponent(id) + "?sync=1");
+      const row = await rounds.get(id);
       return row === null ? null : check(id, row);
     },
     async put(id, expected, data) {
-      return check(
-        id,
-        await request("/" + encodeURIComponent(id), "PUT", {
-          ...data,
-          expected,
-        }),
-      );
+      return check(id, await rounds.save(id, expected, data));
     },
     async remove(id, version) {
-      await request("/" + encodeURIComponent(id), "DELETE", undefined, version);
+      await rounds.remove(id, version);
     },
   };
 }

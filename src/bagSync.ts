@@ -1,3 +1,4 @@
+import { golfClient } from "./golf.ts";
 import type { Club, Snapshot } from "./bag";
 export async function bagRequest(
   owner: string,
@@ -7,20 +8,22 @@ export async function bagRequest(
 ): Promise<Snapshot> {
   const token = await getToken();
   if (!token || signal.aborted) throw Error("Session unavailable");
-  const response = await fetch(
-    "https://jinwookie-golf-api.vercel.app/api/bag",
-    {
-      method: write ? "PUT" : "GET",
+  const { bag } = golfClient((path, { method, body }) =>
+    fetch("https://jinwookie-golf-api.vercel.app" + path, {
+      method,
       headers: {
         Authorization: "Bearer " + token,
         "X-Golf-Account": owner,
         "Content-Type": "application/json",
       },
-      body: write ? JSON.stringify(write) : undefined,
+      body: body ? JSON.stringify(body) : undefined,
       signal,
       redirect: "error",
-    },
+    }),
   );
+  const response = await (write
+    ? bag.save(write.clubs, write.expected)
+    : bag.get());
   if (!response.ok) throw Error("Bag unavailable");
   const data = await response.json();
   if (
