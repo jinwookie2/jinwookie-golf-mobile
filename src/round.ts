@@ -1,3 +1,4 @@
+import { playedOn } from "./sync/snapshot.ts";
 import type { Mark } from "./shots";
 export type Tee = { color: string; yards: number[]; pars: number[] };
 export type Round = {
@@ -13,8 +14,10 @@ export type Round = {
   details?: Record<number, Details>;
 };
 export function startRound(course: string, tee: Tee): Round {
+  const id = String(Date.now());
   return {
-    id: String(Date.now()),
+    id,
+    playedOn: playedOn({ id }),
     course,
     tee,
     hole: 1,

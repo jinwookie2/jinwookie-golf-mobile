@@ -27,7 +27,7 @@ export type Snapshot = {
   tee: Tee;
 };
 export type Course = { id: string; name: string; tees: Tee[] };
-export function playedOn(r: Round) {
+export function playedOn(r: Pick<Round, "id" | "playedOn">) {
   if (r.playedOn) return r.playedOn;
   const date = new Date(Number(r.id));
   return [

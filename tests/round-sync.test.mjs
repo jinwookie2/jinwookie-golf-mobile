@@ -269,3 +269,20 @@ test("legacy club names become stable UUIDs before the first upload", async () =
   await run();
   assert.equal(list()[0].marks[1][0].club.id, a.club.id);
 });
+test("legacy rounds retain the original playing date after a timezone change", async () => {
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = "America/New_York";
+    const { db, run, list } = setup();
+    saveRound(db, "alice", {
+      ...source,
+      id: String(Date.parse("2026-06-02T01:00:00Z")),
+    });
+    await run();
+    process.env.TZ = "Asia/Tokyo";
+    assert.equal(encode(list()[0], [course]).playedOn, "2026-06-01");
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});

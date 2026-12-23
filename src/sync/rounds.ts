@@ -3,6 +3,7 @@ import type { Round } from "../round";
 import { readRounds, saveRound } from "../profiles.ts";
 import { type RoundClient, Stale } from "./client.ts";
 import {
+  playedOn,
   decode,
   encode,
   equal,
@@ -120,7 +121,9 @@ export async function syncRounds(ctx: Context): Promise<Result> {
         mark.club = { ...club, id: legacy.get(club.id)! };
       }
     }
-    if (legacy.size) {
+    if (legacy.size || !round.playedOn) {
+      // Freeze the local playing date before the device changes time zone.
+      round.playedOn = playedOn(round);
       saveRound(db, owner, round);
       changed(round.id);
     }
