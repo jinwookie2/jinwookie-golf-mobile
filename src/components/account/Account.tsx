@@ -17,7 +17,6 @@ const publishableKey =
   process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ||
   "pk_test_ZGVzaXJlZC1jcmF3ZGFkLTk3LmNsZXJrLmFjY291bnRzLmRldiQ";
 
-type Play = (owner: string, account: React.ReactNode) => React.ReactNode;
 function Action({
   title,
   onPress,
@@ -54,7 +53,7 @@ function Action({
   );
 }
 
-function Login() {
+export function Login() {
   const styles = useStyles();
   const colors = useColors();
   const { startSSOFlow } = useSSO();
@@ -277,14 +276,12 @@ function Login() {
   );
 }
 
-function Session({ play }: { play: Play }) {
+export function Profile() {
   const styles = useStyles();
-  const { isLoaded, isSignedIn, userId, signOut } = useAuth();
+  const { signOut } = useAuth();
   const { user } = useUser();
   const [error, setError] = useState(false);
-  if (!isLoaded || !isSignedIn || !userId) return <Login />;
-  return play(
-    userId,
+  return (
     <View style={styles.profile}>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} ellipsizeMode="middle" style={styles.body}>
@@ -306,14 +303,14 @@ function Session({ play }: { play: Play }) {
           }
         }}
       />
-    </View>,
+    </View>
   );
 }
 
-export function Account({ play }: { play: Play }) {
+export function Account({ children }: React.PropsWithChildren) {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <Session play={play} />
+      {children}
     </ClerkProvider>
   );
 }

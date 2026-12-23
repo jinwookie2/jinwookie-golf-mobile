@@ -6,22 +6,16 @@ import type { Course } from "../../sync/snapshot";
 import { summary, startRound, type Round } from "../../round";
 import { date } from "./date";
 
-export function RoundList({
+export function CoursePicker({
   courses,
   course,
   select,
-  list,
   start,
-  resume,
-  remove,
 }: {
   courses: Course[];
   course: Course;
   select: (course: Course) => void;
-  list: Round[];
   start: (r: Round) => void;
-  resume: (r: Round) => void;
-  remove: (id: string) => void;
 }) {
   const s = useStyles();
   return (
@@ -51,6 +45,22 @@ export function RoundList({
           }}
         />
       ))}
+    </>
+  );
+}
+export function RoundList({
+  list,
+  resume,
+  remove,
+}: {
+  list: Round[];
+  resume: (r: Round) => void;
+  remove: (id: string) => void;
+}) {
+  const s = useStyles();
+  return (
+    <>
+      {" "}
       <Text style={s.title}>Round history</Text>
       {!list.length && (
         <Text style={s.caption}>
