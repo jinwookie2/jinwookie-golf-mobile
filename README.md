@@ -54,7 +54,7 @@ The sun or moon in the header switches between the web palettes. The selection i
 
 ### Round sync
 
-Deploy backend PR #13 before testing. A signed-in phone downloads web rounds through the paged sync index, including the original course ID and tee. The catalog refreshes daily with bundled and cached tees available offline. A new phone resumes at the active shot or first unscored hole. This phone remembers the last hole viewed.
+Deploy backend PR #13 before testing. A signed-in phone downloads web rounds through the paged sync index, including the original course ID and tee. The app downloads playable tees from GET /api/courses/catalog after sign-in. First use requires a connection. The SQLite cache refreshes daily and stays available offline. A new phone resumes at the active shot or first unscored hole. This phone remembers the last hole viewed.
 
 Each edit is cached in SQLite and sent directly to the round API without a history lookup. Edits during an outstanding request share one follow-up save per round. Unacknowledged saves and deletes retry after 30 seconds and on restart. The history index loads at sign-in, on returning to the app and through Sync now in My rounds. The first sync includes earlier rounds from the signed-in profile. Guest data stays inaccessible. An unacknowledged save reuses the original UUID.
 
