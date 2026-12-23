@@ -37,10 +37,17 @@ export function playedOn(r: Pick<Round, "id" | "playedOn">) {
   ].join("-");
 }
 
+// Only these two layouts shipped before rounds stored a stable course ID.
+// Keep historical names independent of catalog availability and future renames.
+const legacyIds = new Map([
+  ["Overpeck Golf Course", "overpeck"],
+  ["Rockleigh Golf Course (Red/White)", "rockleigh-red-white"],
+]);
+
 // Send a whitelist of golf fields. Walk routes, live GPS readings
 // and the last viewed hole are device state.
-export function encode(r: Round, courses: Course[]): Data {
-  const courseId = r.courseId ?? courses.find((c) => c.name === r.course)?.id;
+export function encode(r: Round): Data {
+  const courseId = r.courseId ?? legacyIds.get(r.course);
   if (!courseId) throw Error("Unknown course");
   const scores = Object.keys(r.scores)
     .map(Number)

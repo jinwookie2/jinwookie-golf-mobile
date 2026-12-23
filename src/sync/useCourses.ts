@@ -1,61 +1,62 @@
 import { useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { db } from "../activity";
-import bundled from "../courses.json";
-import type { Course } from "./snapshot";
-const root = "https://jinwookie-golf-api.vercel.app/api/courses";
+import { fetchCatalog, readCatalog } from "./catalog";
 
 function cached() {
   const row = db.getFirstSync<{ value: string }>(
     "SELECT value FROM preferences WHERE key='courses'",
   );
-  return row
-    ? (JSON.parse(row.value) as { at: number; courses: Course[] })
-    : { at: 0, courses: bundled };
+  return readCatalog(row?.value);
 }
 
 export function useCourses() {
   const [catalog, update] = useState(cached);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  function refresh() {
+    setFailed(false);
+    retry((n) => n + 1);
+  }
+
   useEffect(() => {
-    if (Date.now() - catalog.at < 86400000) return;
+    const age = Date.now() - catalog.at;
+    const remaining = 86400000 - age;
+    if (age >= 0 && remaining > 0) {
+      const timer = setTimeout(refresh, remaining);
+      return () => clearTimeout(timer);
+    }
+
+    let disposed = false;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
-    async function get(path: string) {
-      const response = await fetch(root + path, { signal: controller.signal });
-      if (!response.ok) throw Error("Catalog unavailable");
-      return response.json();
-    }
-    async function refresh() {
-      const rows: { id: string; name: string }[] = await get("");
-      if (!rows.length) return;
-      const courses = await Promise.all(
-        rows.map(async ({ id, name }) => {
-          const { tees }: Course = await get(
-            "/" + encodeURIComponent(id) + "/scorecard",
-          );
-          if (
-            !tees.length ||
-            tees.some((t) => !t.pars.length || t.yards.length !== t.pars.length)
-          )
-            throw Error("Incomplete tee data");
-          return { id, name, tees };
-        }),
-      );
-      if (controller.signal.aborted) return;
-      const next = { at: Date.now(), courses };
-      db.runSync(
-        "INSERT OR REPLACE INTO preferences(key,value) VALUES('courses',?)",
-        JSON.stringify(next),
-      );
-      update(next);
-    }
-    // Always keep the last complete catalog available for offline play.
-    void refresh()
-      .catch(() => {})
-      .finally(() => clearTimeout(timer));
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    void fetchCatalog(controller.signal)
+      .then((next) => {
+        if (disposed) return;
+        db.runSync(
+          "INSERT OR REPLACE INTO preferences(key,value) VALUES('courses',?)",
+          JSON.stringify(next),
+        );
+        update(next);
+      })
+      .catch(() => {
+        if (!disposed) setFailed(true);
+      })
+      .finally(() => clearTimeout(timeout));
     return () => {
+      disposed = true;
+      clearTimeout(timeout);
       controller.abort();
-      clearTimeout(timer);
     };
-  }, [catalog.at]);
-  return catalog.courses;
+  }, [catalog.at, attempt]);
+
+  useEffect(() => {
+    if (!failed) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => sub.remove();
+  }, [failed]);
+
+  return { courses: catalog.courses, failed, refresh };
 }

@@ -30,7 +30,7 @@ const source = {
   scores: { 2: 4 },
   details: { 2: { green: "short", chips: 0, putts: 2 } },
 };
-const data = encode(source, [course]);
+const data = encode(source);
 const fixture = {
   id: "01900000-1234-7234-b765-123456789abc",
   course: course.name,
@@ -82,7 +82,6 @@ function setup() {
         owner: "alice",
         signal: controller.signal,
         uuid: () => crypto.randomUUID(),
-        courses: [course],
         changed: () => {},
       },
       target,
@@ -100,20 +99,19 @@ test("web score and shot mapping preserves miss, zero, real ID, tee and date wit
   assert.equal(fromWeb.hole, 1);
   assert.equal(fromWeb.details[2].chips, 0);
   assert.equal(fromWeb.details[2].green, "short");
-  const snapshot = encode({ ...fromWeb, walk: [{ lat: 10 }], steps: 100 }, []);
+  const snapshot = encode({ ...fromWeb, walk: [{ lat: 10 }], steps: 100 });
   assert.deepEqual(snapshot, {
     ...data,
     courseId: "other",
     playedOn: "2026-01-02",
   });
   assert.equal(
-    encode({ ...source, details: { 2: { green: "miss" } } }, [course]).scores[0]
-      .score.gir,
+    encode({ ...source, details: { 2: { green: "miss" } } }).scores[0].score
+      .gir,
     false,
   );
   assert.equal(
-    encode({ ...source, details: { 2: { green: "hit" } } }, [course]).scores[0]
-      .score.gir,
+    encode({ ...source, details: { 2: { green: "hit" } } }).scores[0].score.gir,
     true,
   );
 });
@@ -283,7 +281,7 @@ test("legacy rounds retain the original playing date after a timezone change", a
     });
     await run();
     process.env.TZ = "Asia/Tokyo";
-    assert.equal(encode(list()[0], [course]).playedOn, "2026-06-01");
+    assert.equal(encode(list()[0]).playedOn, "2026-06-01");
   } finally {
     if (original === undefined) delete process.env.TZ;
     else process.env.TZ = original;
@@ -396,4 +394,20 @@ test("timer retries only failed rounds and stops after acknowledgement", async (
   await flush();
   assert.deepEqual(calls, ["failed", "saved", "failed"]);
   worker.stop();
+});
+
+test("pre-ID rounds sync without a catalog and newer IDs take precedence", () => {
+  assert.equal(encode(source).courseId, "overpeck");
+  assert.equal(
+    encode({ ...source, course: "Rockleigh Golf Course (Red/White)" }).courseId,
+    "rockleigh-red-white",
+  );
+  assert.equal(
+    encode({ ...source, courseId: "new-layout" }).courseId,
+    "new-layout",
+  );
+  assert.throws(
+    () => encode({ ...source, course: "Unknown" }),
+    /Unknown course/,
+  );
 });

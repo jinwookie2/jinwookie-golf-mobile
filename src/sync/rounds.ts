@@ -7,7 +7,6 @@ import {
   decode,
   encode,
   equal,
-  type Course,
   type Snapshot,
   type Data,
 } from "./snapshot.ts";
@@ -22,7 +21,6 @@ export type Result = {
 type Context = {
   db: SQLiteDatabase;
   owner: string;
-  courses: Course[];
   uuid: () => string;
   api: RoundClient;
   signal: AbortSignal;
@@ -110,7 +108,7 @@ export async function syncRounds(
   ctx: Context,
   target?: string,
 ): Promise<Result> {
-  const { db, owner, courses, uuid, api, signal, changed } = ctx;
+  const { db, owner, uuid, api, signal, changed } = ctx;
   if (!owner.trim()) throw Error("Sign in to sync rounds");
   const result: Result = { conflicts: [], offline: false, restored: false };
   const direct = target !== undefined;
@@ -192,7 +190,7 @@ export async function syncRounds(
       if (!signal.aborted) forget(db, owner, id);
       return;
     }
-    const data = encode(round, courses);
+    const data = encode(round);
     if (cloud && equal(data, cloud.data)) {
       if (sent || cloud.version !== base?.version)
         remember(db, owner, { id, remote, base: cloud });

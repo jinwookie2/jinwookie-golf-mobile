@@ -4,7 +4,6 @@ import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { db } from "../activity";
-import courses from "../courses.json";
 import { deleteRound, readRounds, saveRound } from "../profiles";
 import type { Round } from "../round";
 import { client } from "./client";
@@ -63,7 +62,6 @@ export function useRounds(owner: string) {
           {
             db,
             owner,
-            courses,
             uuid: randomUUID,
             signal,
             changed: reload,
