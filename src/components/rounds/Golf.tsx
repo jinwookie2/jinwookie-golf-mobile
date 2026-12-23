@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, AppState, Alert, ScrollView } from "react-native";
-import { styles as s } from "../shared/styles";
+import {
+  Pressable,
+  View,
+  Text,
+  AppState,
+  Alert,
+  ScrollView,
+} from "react-native";
+import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import { useBag } from "../../useBag";
 import { saveRound, readRounds, deleteRound } from "../../profiles";
@@ -25,6 +32,7 @@ export function Golf({
   account: React.ReactNode;
   scroll: React.RefObject<ScrollView | null>;
 }) {
+  const s = useStyles();
   const [tab, selectTab] = useState("GPS & Shots");
   const [bag, showBag] = useState(false);
   const sync = useBag(owner, bag);
@@ -205,14 +213,17 @@ export function Golf({
       <Text style={s.title}>
         Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
       </Text>
-      <View style={s.row}>
+      <View style={s.tabs}>
         {["GPS & Shots", "Scoring", "Scorecard"].map((t) => (
-          <Button
+          <Pressable
             key={t}
-            label={t}
-            primary={t === tab}
-            action={() => selectTab(t)}
-          />
+            accessibilityRole="tab"
+            accessibilityState={{ selected: t === tab }}
+            onPress={() => selectTab(t)}
+            style={[s.tab, t === tab && s.activeTab]}
+          >
+            <Text style={[s.tabLabel, t === tab && s.activeLabel]}>{t}</Text>
+          </Pressable>
         ))}
       </View>
       {r.finished && tab === "GPS & Shots" && (

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { Button } from "../shared/Button";
-import { styles as s } from "../shared/styles";
+import { useStyles } from "../shared/styles";
 import { Trail } from "../walking/Trail";
 import {
   estimate,
@@ -30,6 +30,7 @@ function Editor({
   index,
   close,
 }: Props & { index: number; close: () => void }) {
+  const s = useStyles();
   const a = marks[index],
     b = marks[index + 1],
     adding = index === -1;
@@ -222,6 +223,7 @@ function Editor({
   );
 }
 export function ShotHistory(props: Props) {
+  const s = useStyles();
   const [editing, edit] = useState<number>();
   const { marks, walk } = props;
   const last = marks.at(-1);

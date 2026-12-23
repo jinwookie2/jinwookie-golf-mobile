@@ -2,7 +2,8 @@
   "expo": {
     "name": "Jinwookie Golf",
     "slug": "jinwookie-golf-mobile",
-    "version": "0.6.0",
+    "scheme": "com.jinwookie2.golf",
+    "version": "0.7.0",
     "orientation": "portrait",
     "android": {
       "package": "com.jinwookie2.golf",
@@ -11,7 +12,7 @@
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 7
+      "versionCode": 8
     },
     "plugins": [
       [
@@ -38,7 +39,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.jinwookie2.golf",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "supportsTablet": false
     }
   }

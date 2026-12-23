@@ -1,7 +1,7 @@
 import { ShotHistory } from "./ShotHistory";
 import React from "react";
 import { View, Text } from "react-native";
-import { styles as s } from "../shared/styles";
+import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import type { Club } from "../../bag";
 import { setScore, setMarks, minimum, type Round } from "../../round";
@@ -35,6 +35,7 @@ export function ShotPanel({
   manage,
   persist,
 }: Props) {
+  const s = useStyles();
   const h = r.hole,
     marks = r.marks[h] ?? [],
     last = marks.at(-1);
@@ -84,6 +85,7 @@ export function ShotPanel({
               <Text style={s.warn}>Wait for accuracy of 20 m or better.</Text>
             )}
             <Button
+              primary={!gps}
               label={gps ? "Stop live GPS" : "Enable GPS"}
               action={() => {
                 say("");
@@ -102,6 +104,7 @@ export function ShotPanel({
             )}
             {clubs.map((c) => (
               <Button
+                club
                 key={c.id}
                 label={c.name}
                 primary={last?.club?.id === c.id}

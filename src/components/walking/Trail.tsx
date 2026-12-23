@@ -1,6 +1,7 @@
+import { useColors } from "../shared/theme";
 import React, { useState } from "react";
 import { View, Text } from "react-native";
-import { styles as s } from "../shared/styles";
+import { useStyles } from "../shared/styles";
 import type { route } from "../../activity";
 export function Trail({
   points,
@@ -11,6 +12,8 @@ export function Trail({
   selected?: number;
   onPick?: (i: number) => void;
 }) {
+  const s = useStyles();
+  const colors = useColors();
   const [width, measure] = useState(0);
   const origin = points[0];
   const cos = Math.cos((origin.lat * Math.PI) / 180);
@@ -53,7 +56,7 @@ export function Trail({
         }}
         accessible
         accessibilityLabel="GPS walking route, north up"
-        style={{ height: 164, backgroundColor: "#112d24", borderRadius: 16 }}
+        style={{ height: 164, backgroundColor: colors.trail, borderRadius: 16 }}
         onLayout={(e) => measure(e.nativeEvent.layout.width)}
       >
         {width > 24 &&
@@ -74,12 +77,12 @@ export function Trail({
                   height: size,
                   borderRadius: size,
                   backgroundColor: chosen
-                    ? "#ff849c"
+                    ? colors.pin
                     : end
-                      ? "#7acfff"
+                      ? colors.end
                       : i === 0
-                        ? "#ffce86"
-                        : "#b6eb99",
+                        ? colors.start
+                        : colors.primary,
                 }}
               />
             );

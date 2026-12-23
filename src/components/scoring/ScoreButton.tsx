@@ -1,6 +1,7 @@
+import { useColors } from "../shared/theme";
 import React from "react";
 import { Pressable, Text } from "react-native";
-import { styles as s } from "./scoringStyles";
+import { useStyles } from "./scoringStyles";
 export function ScoreButton({
   title,
   on,
@@ -14,6 +15,8 @@ export function ScoreButton({
   disabled?: boolean;
   hint?: string;
 }) {
+  const s = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -23,7 +26,7 @@ export function ScoreButton({
       onPress={press}
       style={[s.key, on && s.on, disabled && { opacity: 0.35 }]}
     >
-      <Text style={[s.text, on && { color: "#10251e" }]}>{title}</Text>
+      <Text style={[s.text, on && { color: colors.onPrimary }]}>{title}</Text>
     </Pressable>
   );
 }

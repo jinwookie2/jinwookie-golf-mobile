@@ -1,8 +1,11 @@
+import { continueWithGoogle } from "./google";
+import { themed, useColors } from "../shared/theme";
 import React, { useState } from "react";
 import { Pressable, Text, TextInput, StyleSheet, View } from "react-native";
 import {
   ClerkProvider,
   useAuth,
+  useSSO,
   useSignIn,
   useSignUp,
   useUser,
@@ -26,6 +29,8 @@ function Action({
   disabled?: boolean;
   primary?: boolean;
 }) {
+  const styles = useStyles();
+  const colors = useColors();
   return (
     <Pressable
       accessibilityRole="button"
@@ -33,12 +38,15 @@ function Action({
       disabled={disabled}
       style={({ pressed }) => [
         styles.action,
-        primary && { backgroundColor: "#b6eb99" },
+        primary && { backgroundColor: colors.primary },
         (pressed || disabled) && { opacity: 0.5 },
       ]}
     >
       <Text
-        style={{ color: primary ? "#143626" : "#fffdf7", fontWeight: "700" }}
+        style={{
+          color: primary ? colors.onPrimary : colors.text,
+          fontWeight: "700",
+        }}
       >
         {title}
       </Text>
@@ -47,6 +55,9 @@ function Action({
 }
 
 function Login() {
+  const styles = useStyles();
+  const colors = useColors();
+  const { startSSOFlow } = useSSO();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const [creating, setCreating] = useState(false);
@@ -57,6 +68,22 @@ function Login() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  async function google() {
+    if (busy || !isLoaded) return;
+    setBusy(true);
+    setError("");
+    try {
+      if ((await continueWithGoogle(startSSOFlow)) === "incomplete") {
+        setError(
+          "Google sign-in didn’t finish. Try again or continue with email.",
+        );
+      }
+    } catch {
+      setError("Couldn’t connect to Google. Try again or continue with email.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function submit(resend = false) {
     if (busy || !isLoaded || !signIn || !signUp) return;
     setBusy(true);
@@ -121,12 +148,30 @@ function Login() {
       <Text style={styles.title}>
         {sent ? "Check your email" : creating ? "Create account" : "Sign in"}
       </Text>
+      {!sent && (
+        <>
+          <Action
+            title="Continue with Google"
+            disabled={busy || !isLoaded}
+            onPress={google}
+          />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <View
+              style={{ height: 1, flex: 1, backgroundColor: colors.border }}
+            />
+            <Text style={styles.body}>or use email</Text>
+            <View
+              style={{ height: 1, flex: 1, backgroundColor: colors.border }}
+            />
+          </View>
+        </>
+      )}
       <Text style={styles.body}>
         {sent
           ? "Enter the code sent to " + email.trim() + "."
           : creating
             ? "Choose a password for your golf account. We’ll verify your email."
-            : "Use the email for your existing Jinwookie Golf account. We’ll send a one-time code."}
+            : "We’ll email you a one-time sign-in code."}
       </Text>
       {sent ? (
         <TextInput
@@ -137,7 +182,7 @@ function Login() {
           autoFocus
           style={styles.input}
           placeholder="6-digit code"
-          placeholderTextColor="#a2b9ae"
+          placeholderTextColor={colors.placeholder}
           editable={!busy}
           value={code}
           onChangeText={(v) => setCode(v.replace(/\D/g, "").slice(0, 6))}
@@ -152,7 +197,7 @@ function Login() {
           autoComplete="email"
           style={styles.input}
           placeholder="Email address"
-          placeholderTextColor="#a2b9ae"
+          placeholderTextColor={colors.placeholder}
           editable={!busy}
           value={email}
           onChangeText={setEmail}
@@ -167,14 +212,14 @@ function Login() {
           autoCorrect={false}
           style={styles.input}
           placeholder="New password"
-          placeholderTextColor="#a2b9ae"
+          placeholderTextColor={colors.placeholder}
           editable={!busy}
           value={password}
           onChangeText={setPassword}
         />
       )}
       {!!error && (
-        <Text accessibilityRole="alert" style={{ color: "#ffcf87" }}>
+        <Text accessibilityRole="alert" style={{ color: colors.warning }}>
           {error}
         </Text>
       )}
@@ -230,22 +275,24 @@ function Login() {
 }
 
 function Session({ play }: { play: Play }) {
+  const styles = useStyles();
   const { isLoaded, isSignedIn, userId, signOut } = useAuth();
   const { user } = useUser();
   const [error, setError] = useState(false);
   if (!isLoaded || !isSignedIn || !userId) return <Login />;
   return play(
     userId,
-    <View style={styles.panel}>
-      <Text style={styles.body}>
-        {user?.primaryEmailAddress?.emailAddress || "Signed in"} · Rounds on
-        device
-      </Text>
-      {error && (
-        <Text style={styles.body}>
-          Could not sign out. Reconnect and try again.
+    <View style={styles.profile}>
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} ellipsizeMode="middle" style={styles.body}>
+          {user?.primaryEmailAddress?.emailAddress || "Signed in"}
         </Text>
-      )}
+        {error && (
+          <Text style={styles.body}>
+            Could not sign out. Reconnect and try again.
+          </Text>
+        )}
+      </View>
       <Action
         title="Sign out"
         onPress={async () => {
@@ -267,24 +314,36 @@ export function Account({ play }: { play: Play }) {
     </ClerkProvider>
   );
 }
-const styles = StyleSheet.create({
-  panel: { backgroundColor: "#1c4032", borderRadius: 20, padding: 18, gap: 14 },
-  title: { color: "#fffdf7", fontSize: 28, fontWeight: "800" },
-  body: { color: "#d1e2d8", fontSize: 15, lineHeight: 22 },
-  action: {
-    backgroundColor: "#30493e",
-    borderRadius: 13,
-    minHeight: 48,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingHorizontal: 12,
-  },
-  input: {
-    backgroundColor: "#10251e",
-    borderRadius: 12,
-    color: "#fffdf7",
-    minHeight: 52,
-    fontSize: 17,
-    paddingHorizontal: 14,
-  },
-});
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    profile: { flexDirection: "row", alignItems: "center", gap: 12 },
+    panel: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.card,
+      borderRadius: 20,
+      padding: 18,
+      gap: 14,
+    },
+    title: { color: colors.text, fontSize: 28, fontWeight: "800" },
+    body: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+    action: {
+      backgroundColor: colors.secondary,
+      borderRadius: 13,
+      minHeight: 48,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 12,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      borderRadius: 12,
+      color: colors.text,
+      minHeight: 52,
+      fontSize: 17,
+      paddingHorizontal: 14,
+    },
+  }),
+);
