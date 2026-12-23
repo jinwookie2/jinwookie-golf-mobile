@@ -35,11 +35,13 @@ function remoteId(uuid: () => string) {
   const time = Date.now().toString(16).padStart(12, "0");
   return time.slice(0, 8) + "-" + time.slice(8) + "-7" + uuid().slice(15);
 }
-function links(db: SQLiteDatabase, owner: string) {
+function links(db: SQLiteDatabase, owner: string, id?: string) {
   return db
     .getAllSync<{ id: string; remote: string; state: string }>(
-      "SELECT id,remote,state FROM round_links WHERE owner=?",
+      "SELECT id,remote,state FROM round_links WHERE owner=?" +
+        (id === undefined ? "" : " AND id=?"),
       owner,
+      ...(id === undefined ? [] : [id]),
     )
     .map(
       (row) =>
@@ -58,6 +60,18 @@ function remember(
     remote,
     JSON.stringify({ base, sent }),
   );
+}
+// Reuse existing snapshots as the durable retry queue. A missing local
+// round means deletion, while "sent" means a write was never acknowledged.
+export function pendingIds(db: SQLiteDatabase, owner: string) {
+  return db
+    .getAllSync<{ id: string }>(
+      `SELECT l.id FROM round_links l
+ LEFT JOIN rounds r ON r.owner=l.owner AND r.id=l.id
+ WHERE l.owner=? AND (r.id IS NULL OR json_type(l.state,'$.sent')='object')`,
+      owner,
+    )
+    .map((row) => row.id);
 }
 function forget(db: SQLiteDatabase, owner: string, id: string) {
   db.runSync("DELETE FROM round_links WHERE owner=? AND id=?", owner, id);
@@ -92,17 +106,25 @@ export function resolve(
   });
 }
 
-export async function syncRounds(ctx: Context): Promise<Result> {
+export async function syncRounds(
+  ctx: Context,
+  target?: string,
+): Promise<Result> {
   const { db, owner, courses, uuid, api, signal, changed } = ctx;
   if (!owner.trim()) throw Error("Sign in to sync rounds");
   const result: Result = { conflicts: [], offline: false, restored: false };
-  const index = new Map(
-    (await api.index()).map((row) => [row.id, row.version]),
+  const direct = target !== undefined;
+  const index = new Map<string, string>(
+    direct ? [] : (await api.index()).map((row) => [row.id, row.version]),
   );
   if (signal.aborted) return result;
-  const queue = links(db, owner);
+  const queue = links(db, owner, target);
   const ids = new Set(queue.map((row) => row.id));
-  for (const round of readRounds(db, owner)) {
+  const candidates = direct
+    ? [local(db, owner, target)]
+    : readRounds(db, owner);
+  for (const round of candidates) {
+    if (!round) continue;
     if (ids.has(round.id)) continue;
     // Before custom bags, marks used the club name as its ID. Replace those
     // local placeholders once, without changing historical labels or distances.
@@ -135,13 +157,18 @@ export async function syncRounds(ctx: Context): Promise<Result> {
   async function reconcile(link: Link, force = false) {
     const { id, remote, base, sent } = link;
     const version = index.get(remote);
-    const cloud = force
-      ? await api.load(remote)
-      : base && base.version === version
-        ? base
-        : !version && !base && !sent
-          ? null
-          : await api.load(remote);
+    // A normal edit needs only a conditional PUT. Read one round if a
+    // previous response was lost or the server rejected a stale version.
+    const cloud =
+      force || (direct && sent)
+        ? await api.load(remote)
+        : direct
+          ? base
+          : base && base.version === version
+            ? base
+            : !version && !base && !sent
+              ? null
+              : await api.load(remote);
     if (signal.aborted) return;
     // Re-read after every fetch. The player may have recorded another shot,
     // finished, or deleted the round while the request was in flight.

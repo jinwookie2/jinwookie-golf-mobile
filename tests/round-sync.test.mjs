@@ -7,7 +7,7 @@ import {
   saveRound,
   deleteRound,
 } from "../src/profiles.ts";
-import { resolve, syncRounds } from "../src/sync/rounds.ts";
+import { pendingIds, resolve, syncRounds } from "../src/sync/rounds.ts";
 import { client, Stale } from "../src/sync/client.ts";
 import { decode, encode } from "../src/sync/snapshot.ts";
 
@@ -74,16 +74,19 @@ function setup() {
     },
   };
   const controller = new AbortController();
-  const run = () =>
-    syncRounds({
-      db,
-      api,
-      owner: "alice",
-      signal: controller.signal,
-      uuid: () => crypto.randomUUID(),
-      courses: [course],
-      changed: () => {},
-    });
+  const run = (target) =>
+    syncRounds(
+      {
+        db,
+        api,
+        owner: "alice",
+        signal: controller.signal,
+        uuid: () => crypto.randomUUID(),
+        courses: [course],
+        changed: () => {},
+      },
+      target,
+    );
   const list = () => readRounds(db, "alice");
   return { db, storage, run, api, controller, list };
 }
@@ -285,4 +288,112 @@ test("legacy rounds retain the original playing date after a timezone change", a
     if (original === undefined) delete process.env.TZ;
     else process.env.TZ = original;
   }
+});
+
+import { scheduler } from "../src/sync/scheduler.ts";
+
+test("direct edits send one conditional write without reading history or other rounds", async () => {
+  const { db, api, run, storage } = setup();
+  const calls = [];
+  for (const method of ["index", "load", "put", "remove"]) {
+    const original = api[method];
+    api[method] = (...args) => {
+      calls.push(method);
+      return original(...args);
+    };
+  }
+  saveRound(db, "alice", { ...source, id: "1000" });
+  saveRound(db, "alice", source);
+  const first = run(source.id);
+  assert.deepEqual(calls, ["put"]);
+  await first;
+  saveRound(db, "alice", { ...source, scores: { 2: 5 } });
+  await run(source.id);
+  await run(source.id);
+  assert.equal(storage.size, 1);
+  assert.deepEqual(calls, ["put", "put"]);
+  deleteRound(db, "alice", source.id);
+  assert.deepEqual(pendingIds(db, "alice"), [source.id]);
+  await run(source.id);
+  assert.deepEqual(calls, ["put", "put", "remove"]);
+  assert.deepEqual(pendingIds(db, "alice"), []);
+});
+
+test("unacknowledged writes resume by ID before the history index", async () => {
+  const { db, api, run, storage } = setup();
+  const put = api.put;
+  api.put = async (...args) => {
+    await put(...args);
+    throw Error("lost reply");
+  };
+  saveRound(db, "alice", source);
+  assert.ok((await run(source.id)).offline);
+  assert.deepEqual(pendingIds(db, "alice"), [source.id]);
+  assert.deepEqual(pendingIds(db, "bob"), []);
+  api.put = put;
+  api.index = assert.fail;
+  saveRound(db, "alice", { ...source, finished: true });
+  await run(pendingIds(db, "alice")[0]);
+  assert.equal(storage.size, 1);
+  assert.equal([...storage.values()][0].data.finished, true);
+  assert.deepEqual(pendingIds(db, "alice"), []);
+});
+
+test("foreground history never blocks edits and rapid taps coalesce in flight", async () => {
+  const calls = [];
+  const done = { offline: false, conflicts: [], restored: false };
+  let finish;
+  const worker = scheduler(
+    (signal, id) => {
+      calls.push({ signal, id });
+      if (!id) return new Promise(() => {});
+      if (calls.length === 2)
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      return Promise.resolve(done);
+    },
+    () => {},
+    () => [],
+  );
+  worker.refresh();
+  worker.edit("a");
+  assert.ok(calls[0].signal.aborted);
+  worker.edit("a");
+  worker.edit("a");
+  assert.deepEqual(
+    calls.map((c) => c.id),
+    [undefined, "a"],
+  );
+  finish(done);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(
+    calls.map((c) => c.id),
+    [undefined, "a", "a"],
+  );
+  worker.stop();
+});
+
+test("timer retries only failed rounds and stops after acknowledgement", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const calls = [];
+  const worker = scheduler(
+    async (signal, id) => {
+      calls.push(id);
+      return { offline: calls.length === 1, conflicts: [], restored: false };
+    },
+    () => {},
+    () => [],
+  );
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  worker.edit("failed");
+  await flush();
+  worker.edit("saved");
+  await flush();
+  t.mock.timers.tick(30000);
+  await flush();
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.deepEqual(calls, ["failed", "saved", "failed"]);
+  worker.stop();
 });

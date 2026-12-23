@@ -207,7 +207,6 @@ export function Golf({
               setGps(false);
               selectTab("GPS & Shots");
               open(undefined);
-              rounds.refresh();
             })
           }
         />
@@ -344,7 +343,6 @@ export function Golf({
                       persist({ ...r, finished: true });
                       selectTab("GPS & Shots");
                       open(undefined);
-                      rounds.refresh();
                     }),
                 },
               ],
