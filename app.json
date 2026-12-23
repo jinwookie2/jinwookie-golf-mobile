@@ -17,14 +17,29 @@
       [
         "expo-location",
         {
-          "isAndroidForegroundServiceEnabled": true
+          "isAndroidForegroundServiceEnabled": true,
+          "isIosBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "Use precise location for shot distances and walks you start, including while your screen is locked.",
+          "locationAlwaysAndWhenInUsePermission": "Record your golf walk while the app is in the background.",
+          "locationAlwaysPermission": false
         }
       ],
       "expo-sqlite",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Count your steps during golf walks you start."
+        }
+      ]
     ],
     "splash": {
       "backgroundColor": "#102e24"
+    },
+    "ios": {
+      "bundleIdentifier": "com.jinwookie2.golf",
+      "buildNumber": "1",
+      "supportsTablet": false
     }
   }
 }
