@@ -1,0 +1,314 @@
+import React, { useEffect, useState } from "react";
+import { View, Text, AppState, Alert, ScrollView } from "react-native";
+import { styles as s } from "./styles";
+import { Button } from "./Button";
+import { useBag } from "../useBag";
+import { saveRound, readRounds, deleteRound } from "../profiles";
+import * as Location from "expo-location";
+import courses from "../courses.json";
+import { db, point, route, record, stop, steps } from "../activity";
+import type { Round } from "../round";
+import { walkYards, type Mark } from "../shots";
+import { date } from "./date";
+import { Bag } from "./Bag";
+import { RoundList } from "./RoundList";
+import { ShotPanel } from "./ShotPanel";
+import { Scoring } from "./Scoring";
+import { Scorecard } from "./Scorecard";
+import { Trail } from "./Trail";
+export function Golf({
+  owner,
+  account,
+  scroll,
+}: {
+  owner: string;
+  account: React.ReactNode;
+  scroll: React.RefObject<ScrollView | null>;
+}) {
+  const [tab, selectTab] = useState("GPS & Shots");
+  const [bag, showBag] = useState(false);
+  const sync = useBag(owner, bag);
+  const { clubs } = sync;
+  const [list, setList] = useState(() => readRounds(db, owner));
+  const [round, open] = useState<Round | undefined>(() =>
+    list.find((r) => !r.finished),
+  );
+  const [course, select] = useState(courses[0]);
+  const [gps, setGps] = useState(false);
+  const [reading, setReading] = useState<Mark>();
+  const [message, say] = useState("");
+  const [undo, setUndo] = useState<Mark[]>();
+  const [busy, setBusy] = useState(false);
+  const [walking, setWalking] = useState(false);
+  const [motion, setMotion] = useState(false);
+  const [time, tick] = useState(Date.now);
+  const [walk, setWalk] = useState<ReturnType<typeof route>>([]);
+  const [count, setCount] = useState(0);
+  const id = round?.id;
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [scroll, id, round?.hole, tab, bag]);
+  useEffect(() => {
+    if (!id) return;
+    const refresh = () => {
+      setWalk(route(id));
+      setCount(steps.count(id));
+    };
+    refresh();
+    const timer = setInterval(refresh, 5000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, [id]);
+  useEffect(() => {
+    if (!gps || !id || round?.finished) return;
+    let done = false,
+      watch: Location.LocationSubscription | undefined;
+    const timer = setInterval(() => tick(Date.now()), 1000);
+    async function begin() {
+      if (!(await Location.requestForegroundPermissionsAsync()).granted)
+        throw Error();
+      if (done) return;
+      watch = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 1500,
+          distanceInterval: 0,
+        },
+        (p) => {
+          if (!done) setReading(point(p));
+        },
+      );
+      if (done) watch.remove();
+    }
+    begin().catch(() => {
+      if (!done) {
+        setGps(false);
+        say("Check precise location and GPS settings.");
+      }
+    });
+    return () => {
+      done = true;
+      watch?.remove();
+      clearInterval(timer);
+      setReading(undefined);
+    };
+  }, [gps, id, round?.finished]);
+  function persist(next: Round) {
+    saveRound(db, owner, next);
+    open(next);
+    setList(readRounds(db, owner));
+  }
+  async function activity(fn: () => Promise<void>) {
+    setBusy(true);
+    say("");
+    try {
+      await fn();
+    } catch (e) {
+      say(e instanceof Error ? e.message : "Unable to update tracking.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function pause() {
+    await stop();
+    setWalking(false);
+    setMotion(false);
+  }
+  useEffect(() => {
+    return () => {
+      void stop().catch(() => {});
+    };
+  }, []);
+  if (bag) return <Bag sync={sync} close={() => showBag(false)} />;
+  const manage = (
+    <Button
+      label={sync.status === "conflict" ? "My Bag · Choose version" : "My Bag"}
+      action={() => showBag(true)}
+    />
+  );
+  if (!round) {
+    function enter(r: Round, create = false) {
+      setUndo(undefined);
+      say("");
+      if (create) persist(r);
+      else open(r);
+    }
+    return (
+      <>
+        {account}
+        {manage}
+        <RoundList
+          course={course}
+          select={select}
+          list={list}
+          start={(r) => enter(r, true)}
+          resume={enter}
+          remove={(id) => {
+            deleteRound(db, owner, id);
+            steps.remove(id);
+            setList(readRounds(db, owner));
+          }}
+        />
+      </>
+    );
+  }
+  const r = round,
+    h = r.hole,
+    marks = r.marks[h] ?? [],
+    last = marks.at(-1);
+  function change(n: number, scoring = false) {
+    const move = () => {
+      setUndo(undefined);
+      if (scoring) selectTab("Scoring");
+      else selectTab("GPS & Shots");
+      persist({ ...r, hole: n });
+    };
+    if (n !== h && last?.club && !r.finished)
+      Alert.alert(
+        "Shot still active",
+        "Return to this hole to finish or cancel it.",
+        [{ text: "Stay" }, { text: "Switch holes", onPress: move }],
+      );
+    else move();
+  }
+  const walked = walkYards(walk);
+  return (
+    <>
+      <View style={s.row}>
+        <Button
+          label="My rounds"
+          disabled={busy}
+          action={() =>
+            activity(async () => {
+              await pause();
+              setGps(false);
+              selectTab("GPS & Shots");
+              open(undefined);
+            })
+          }
+        />
+        <Text style={s.caption}>
+          {r.tee.color.toUpperCase()} · {date(r.id)}
+        </Text>
+      </View>
+      <Text style={s.caption}>{r.course}</Text>
+      <Text style={s.title}>
+        Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
+      </Text>
+      <View style={s.row}>
+        {["GPS & Shots", "Scoring", "Scorecard"].map((t) => (
+          <Button
+            key={t}
+            label={t}
+            primary={t === tab}
+            action={() => selectTab(t)}
+          />
+        ))}
+      </View>
+      {tab === "Scorecard" ? (
+        <Scorecard r={r} choose={(n) => change(n, true)} />
+      ) : (
+        <>
+          {tab === "Scoring" ? (
+            <Scoring r={r} save={persist} />
+          ) : (
+            <ShotPanel
+              r={r}
+              gps={gps}
+              setGps={setGps}
+              reading={reading}
+              time={time}
+              undo={undo}
+              setUndo={setUndo}
+              say={say}
+              clubs={clubs}
+              manage={manage}
+              persist={persist}
+            />
+          )}
+          <View style={s.row}>
+            <Button
+              label="Previous"
+              action={() => change(h - 1)}
+              disabled={h === 1}
+            />
+            <Button
+              label="Next hole"
+              action={() => change(h + 1)}
+              disabled={h === r.tee.pars.length}
+            />
+          </View>
+          <Text style={s.caption}>
+            {Object.keys(r.scores).length} scored ·{" "}
+            {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
+          </Text>
+        </>
+      )}
+      <View style={s.hero}>
+        <Text style={s.kicker}>ROUND ACTIVITY</Text>
+        {!!walk.length && <Trail points={walk} />}
+        <Text style={s.line}>
+          {motion || count ? count + " steps" : "Steps unavailable"} ·{" "}
+          {(walked / 1760).toFixed(2)} mi GPS
+        </Text>
+        {!r.finished && (
+          <>
+            <Text style={s.caption}>
+              {walking
+                ? "Recording on this phone, including while locked."
+                : "Record your walking route and steps until you stop or leave this round. GPS uses more battery."}
+            </Text>
+            <Button
+              disabled={busy}
+              label={walking ? "Stop walk" : "Record walk"}
+              action={() =>
+                activity(async () => {
+                  if (walking) return pause();
+                  const enabled = await record(r.id);
+                  setWalking(true);
+                  setMotion(enabled);
+                  if (!enabled)
+                    say(
+                      "Recording GPS only. Step sensor or permission unavailable.",
+                    );
+                })
+              }
+            />
+          </>
+        )}
+      </View>
+      {!!message && <Text style={s.warn}>{message}</Text>}
+      {!r.finished && (
+        <Button
+          label="Finish round"
+          disabled={busy}
+          action={() =>
+            Alert.alert(
+              "Finish round?",
+              "This stops recording and makes the round read-only.",
+              [
+                { text: "Keep playing" },
+                {
+                  text: "Finish",
+                  onPress: () =>
+                    activity(async () => {
+                      await pause();
+                      setGps(false);
+                      persist({ ...r, finished: true });
+                      selectTab("GPS & Shots");
+                      open(undefined);
+                    }),
+                },
+              ],
+            )
+          }
+        />
+      )}
+    </>
+  );
+}
