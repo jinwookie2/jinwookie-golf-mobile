@@ -3,7 +3,7 @@ import { useAuth } from "@clerk/expo";
 import { randomUUID } from "expo-crypto";
 import { useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { db, steps } from "../activity";
+import { db } from "../activity";
 import courses from "../courses.json";
 import { deleteRound, readRounds, saveRound } from "../profiles";
 import type { Round } from "../round";
@@ -35,7 +35,6 @@ export function useRounds(owner: string) {
   }
   function remove(id: string) {
     deleteRound(db, owner, id);
-    steps.remove(id);
     reload();
     schedule.current?.edit(id);
   }

@@ -29,7 +29,7 @@ type Context = {
   changed: (id: string) => void;
 };
 
-// Keep local timestamp IDs stable because they also key walks and step counters.
+// Keep local timestamp IDs stable because they also key walks.
 // Use a time-ordered UUID for cloud history, persisted before the first PUT.
 function remoteId(uuid: () => string) {
   const time = Date.now().toString(16).padStart(12, "0");

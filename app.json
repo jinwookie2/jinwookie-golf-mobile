@@ -3,16 +3,15 @@
     "name": "Jinwookie Golf",
     "slug": "jinwookie-golf-mobile",
     "scheme": "com.jinwookie2.golf",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "orientation": "portrait",
     "android": {
       "package": "com.jinwookie2.golf",
       "allowBackup": false,
       "permissions": [
-        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 9
+      "versionCode": 10
     },
     "plugins": [
       [
@@ -26,20 +25,14 @@
         }
       ],
       "expo-sqlite",
-      "expo-secure-store",
-      [
-        "expo-sensors",
-        {
-          "motionPermission": "Count your steps during golf walks you start."
-        }
-      ]
+      "expo-secure-store"
     ],
     "splash": {
       "backgroundColor": "#102e24"
     },
     "ios": {
       "bundleIdentifier": "com.jinwookie2.golf",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "supportsTablet": false
     }
   }

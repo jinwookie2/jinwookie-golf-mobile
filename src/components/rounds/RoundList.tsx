@@ -54,8 +54,7 @@ export function RoundList({
       <Text style={s.title}>Round history</Text>
       {!list.length && (
         <Text style={s.caption}>
-          Rounds and shots sync to your account. Walks and steps stay on this
-          phone.
+          Rounds and shots sync to your account. Walks stay on this phone.
         </Text>
       )}
       {list.map((r) => {
@@ -92,7 +91,7 @@ export function RoundList({
                   Alert.alert(
                     "Delete round everywhere?",
                     r.course +
-                      " will be removed from your account and this phone, including its local walk and steps.",
+                      " will be removed from your account and this phone, including its local walk.",
                     [
                       { text: "Keep" },
                       {

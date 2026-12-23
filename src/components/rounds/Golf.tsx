@@ -14,7 +14,7 @@ import { useRounds } from "../../sync/useRounds";
 import { RoundSync } from "./RoundSync";
 import * as Location from "expo-location";
 import { useCourses } from "../../sync/useCourses";
-import { point, route, record, stop, steps } from "../../activity";
+import { point, route, record, stop } from "../../activity";
 import type { Round } from "../../round";
 import { walkYards, type Mark } from "../../shots";
 import { date } from "./date";
@@ -52,10 +52,8 @@ export function Golf({
   const [undo, setUndo] = useState<Mark[]>();
   const [busy, setBusy] = useState(false);
   const [walking, setWalking] = useState(false);
-  const [motion, setMotion] = useState(false);
   const [time, tick] = useState(Date.now);
   const [walk, setWalk] = useState<ReturnType<typeof route>>([]);
-  const [count, setCount] = useState(0);
   const id = round?.id;
   useEffect(() => {
     if (round?.finished && walking)
@@ -66,13 +64,8 @@ export function Golf({
   }, [scroll, id, round?.hole, tab, bag]);
   useEffect(() => {
     if (!id) return;
-    let revision = 0;
     const refresh = () => {
-      const current = ++revision;
       setWalk(route(id));
-      void Promise.resolve(steps.count(id)).then((value) => {
-        if (current === revision) setCount(value);
-      });
     };
     refresh();
     const timer = setInterval(refresh, 5000);
@@ -80,7 +73,6 @@ export function Golf({
       if (state === "active") refresh();
     });
     return () => {
-      revision++;
       clearInterval(timer);
       sub.remove();
     };
@@ -137,7 +129,6 @@ export function Golf({
   async function pause() {
     await stop();
     setWalking(false);
-    setMotion(false);
   }
   useEffect(() => {
     return () => {
@@ -291,18 +282,17 @@ export function Golf({
         </>
       )}
       <View style={s.hero}>
-        <Text style={s.kicker}>ROUND ACTIVITY</Text>
+        <Text style={s.kicker}>GPS ROUTE</Text>
         {!!walk.length && <Trail points={walk} />}
         <Text style={s.line}>
-          {motion || count ? count + " steps" : "Steps unavailable"} ·{" "}
-          {(walked / 1760).toFixed(2)} mi GPS
+          {walk.length} GPS points · {(walked / 1760).toFixed(2)} mi
         </Text>
         {!r.finished && (
           <>
             <Text style={s.caption}>
               {walking
-                ? "Recording on this phone, including while locked."
-                : "Record your walking route and steps until you stop or leave this round. GPS uses more battery."}
+                ? "Recording GPS about every 15 seconds, including while locked."
+                : "Save a GPS position about every 15 seconds on this phone to recover missed shots."}
             </Text>
             <Button
               disabled={busy}
@@ -310,13 +300,7 @@ export function Golf({
               action={() =>
                 activity(async () => {
                   if (walking) return pause();
-                  const enabled = await record(r.id);
-                  setWalking(true);
-                  setMotion(enabled);
-                  if (!enabled)
-                    say(
-                      "Recording GPS only. Step sensor or permission unavailable.",
-                    );
+                  setWalking(await record(r.id));
                 })
               }
             />
