@@ -269,7 +269,10 @@ function Login() {
           setSent(false);
         }}
       />
-      <Text style={styles.body}>Rounds are saved on this phone.</Text>
+      <Text style={styles.body}>
+        Rounds and shot positions sync to your account. Walks and steps stay on
+        this phone.
+      </Text>
     </View>
   );
 }

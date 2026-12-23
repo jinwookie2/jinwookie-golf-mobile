@@ -1,6 +1,6 @@
 # Jinwookie Golf for Android
 
-An Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign-in is required to track rounds. Sign in with your web account email and a one-time code or create an account with an email and password. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Rounds remain local to the selected profile and do not sync to Neon. Earlier rounds without an account remain on the device and are inaccessible in the app. My Bag saves clubs per account on this phone. Edit names, carry and loft or reorder the shot buttons before or during a round. Changes leave previous shots intact. Bags sync with the web account using the Clerk session and /api/bag. Deploy API PR #12 first. Offline edits persist locally and retry after 30 seconds, on foreground, or on reopening My Bag. If both copies change, choose which version to keep in My Bag. An untouched starter bag yields to an existing web bag, including an intentionally empty one.
+An Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign-in is required to track rounds. Sign in with your web account email and a one-time code or create an account with an email and password. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Signed-in rounds sync to the account shared with the website. Earlier rounds without an account remain on the device and are inaccessible in the app. My Bag saves clubs per account on this phone. Edit names, carry and loft or reorder the shot buttons before or during a round. Changes leave previous shots intact. Bags sync with the web account using the Clerk session and /api/bag. Deploy API PR #12 first. Offline edits persist locally and retry after 30 seconds, on foreground, or on reopening My Bag. If both copies change, choose which version to keep in My Bag. An untouched starter bag yields to an existing web bag, including an intentionally empty one.
 
 The default public Clerk key points to the same development instance as the website. For another instance, configure EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and enable the Native API, email codes and password registration. Never put a Clerk secret in the app.
 
@@ -8,11 +8,11 @@ The default public Clerk key points to the same development instance as the webs
 
 1. Enable GPS outdoors and grant precise location. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
 2. Choose Record walk for optional route logging. Allow notifications and physical activity. On supported phones the step counter measures changes since its first sensor event. Without activity permission you can still record GPS. Lock the screen and walk for five minutes. Open the app and check that the route and count advanced. The live GPS switch is independent of walk recording.
-3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Delete removes the local round and associated activity.
+3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Delete queues removal from the account and removes the local round and associated activity.
 
 The walk uses an Android location foreground service initiated while the app is visible. It does not request always-on location. Battery restrictions, killing the app, or rebooting may interrupt capture. GPS route mileage is approximate and includes cart travel. Step and route behavior requires testing on the target phone.
 
-Round data and precise coordinates are stored in app-private SQLite and step totals in private preferences. Android backup is disabled. Uninstalling clears this data. Signing back in cannot recover deleted rounds.
+Round data is cached in app-private SQLite. Only scores, round metadata and shot positions sync. Walking routes and step counts remain on the device. Uninstalling clears local activity and any edits that have not synced.
 
 ## Build and install
 
@@ -39,14 +39,23 @@ Use a physical iPhone for GPS and motion testing. Start Record walk in the foreg
 
 GPS & Shots opens first. Choose Scoring to record strokes, fairways, greens in regulation, putts, chips, greenside bunker shots and penalties. Include penalties in strokes. Zero records an observed count, while a dash means untracked. Clear hole score leaves GPS shots intact.
 
-Tap a scorecard row to inspect that hole. Front and back totals use the full tee yardage and par. Score relative to par uses only scored holes. Fairway accuracy excludes par 3s. Finished rounds are read-only. Scores and stats stay on the phone with the rest of the round.
+Tap a scorecard row to inspect that hole. Front and back totals use the full tee yardage and par. Score relative to par uses only scored holes. Fairway accuracy excludes par 3s. Finished scores are read-only on mobile.
 
 ### Round history and missed shots
 
-Review a saved round and select a hole in GPS & Shots. A dot marks holes with recorded distances. Tap a shot to change its club, remove it or insert a missed shot. Select a recorded walking position or estimate a percentage along the shot line. Use Recover from walk to pick a start and end on one uninterrupted walk. The trail covers the round, so check the time and hole before saving. Finish from walk can supply a missing endpoint. Estimates are labeled and shot edits leave the score unchanged. Undo the last edit before leaving the hole. History stays on this device.
+Review a saved round and select a hole in GPS & Shots. A dot marks holes with recorded distances. Tap a shot to change its club, remove it or insert a missed shot. Select a recorded walking position or estimate a percentage along the shot line. Use Recover from walk to pick a start and end on one uninterrupted walk. The trail covers the round, so check the time and hole before saving. Finish from walk can supply a missing endpoint. Estimates are labeled and shot edits leave the score unchanged. Undo the last edit before leaving the hole. Walks stay on this device.
 
 ### Google and appearance
 
 Enable Google for sign-in and signup in the same Clerk instance as the web app. Enable the Native API and add `com.jinwookie2.golf://oauth-native-callback` to Clerk’s allowed mobile redirect URLs. Rebuild the native app after changing the scheme. Google sign-in opens the system browser and returns to the app. Test successful return and cancellation on each platform. Email verification remains available.
 
 The sun or moon in the header switches between the web palettes. The selection is stored on this device and defaults to dark.
+
+
+### Round sync
+
+Deploy backend PR #13 before testing. A signed-in phone downloads web rounds through the paged sync index, including the original course ID and tee. The catalog refreshes daily with bundled and cached tees available offline. A new phone resumes at the active shot or first unscored hole. This phone remembers the last hole viewed.
+
+SQLite saves each edit immediately and retains pending work through restarts. Sync runs after edits, at sign-in, on returning to the app and through Sync now in My rounds. Failed syncs retry after 30 seconds while running. The first sync includes earlier rounds from the signed-in profile. Guest data stays inaccessible. An unacknowledged save reuses the original UUID.
+
+My rounds asks which copy to keep if both changed. A phone-side delete requires confirmation and is conditional on the last synced version. A newer web edit restores the account copy. A web deletion leaves a choice to upload the phone copy as a new round or remove it locally.

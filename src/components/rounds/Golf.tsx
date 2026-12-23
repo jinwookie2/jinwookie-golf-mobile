@@ -10,10 +10,11 @@ import {
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import { useBag } from "../../useBag";
-import { saveRound, readRounds, deleteRound } from "../../profiles";
+import { useRounds } from "../../sync/useRounds";
+import { RoundSync } from "./RoundSync";
 import * as Location from "expo-location";
-import courses from "../../courses.json";
-import { db, point, route, record, stop, steps } from "../../activity";
+import { useCourses } from "../../sync/useCourses";
+import { point, route, record, stop, steps } from "../../activity";
 import type { Round } from "../../round";
 import { walkYards, type Mark } from "../../shots";
 import { date } from "./date";
@@ -37,11 +38,14 @@ export function Golf({
   const [bag, showBag] = useState(false);
   const sync = useBag(owner, bag);
   const { clubs } = sync;
-  const [list, setList] = useState(() => readRounds(db, owner));
-  const [round, open] = useState<Round | undefined>(() =>
-    list.find((r) => !r.finished),
-  );
-  const [course, select] = useState(courses[0]);
+  const rounds = useRounds(owner);
+  const { list } = rounds;
+  const [active, setActive] = useState(() => list.find((r) => !r.finished)?.id);
+  const round = list.find((r) => r.id === active);
+  const open = (r?: Round) => setActive(r?.id);
+  const courses = useCourses();
+  const [courseId, select] = useState(courses[0].id);
+  const course = courses.find((c) => c.id === courseId) ?? courses[0];
   const [gps, setGps] = useState(false);
   const [reading, setReading] = useState<Mark>();
   const [message, say] = useState("");
@@ -53,6 +57,10 @@ export function Golf({
   const [walk, setWalk] = useState<ReturnType<typeof route>>([]);
   const [count, setCount] = useState(0);
   const id = round?.id;
+  useEffect(() => {
+    if (round?.finished && walking)
+      void pause().catch(() => say("Could not stop walk."));
+  }, [round?.finished, walking]);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
   }, [scroll, id, round?.hole, tab, bag]);
@@ -112,9 +120,8 @@ export function Golf({
     };
   }, [gps, id, round?.finished]);
   function persist(next: Round) {
-    saveRound(db, owner, next);
+    rounds.save(next);
     open(next);
-    setList(readRounds(db, owner));
   }
   async function activity(fn: () => Promise<void>) {
     setBusy(true);
@@ -155,17 +162,15 @@ export function Golf({
       <>
         {account}
         {manage}
+        <RoundSync sync={rounds} />
         <RoundList
           course={course}
-          select={select}
+          courses={courses}
+          select={(c) => select(c.id)}
           list={list}
           start={(r) => enter(r, true)}
           resume={enter}
-          remove={(id) => {
-            deleteRound(db, owner, id);
-            steps.remove(id);
-            setList(readRounds(db, owner));
-          }}
+          remove={rounds.remove}
         />
       </>
     );
@@ -202,14 +207,16 @@ export function Golf({
               setGps(false);
               selectTab("GPS & Shots");
               open(undefined);
+              rounds.refresh();
             })
           }
         />
         <Text style={s.caption}>
-          {r.tee.color.toUpperCase()} · {date(r.id)}
+          {r.tee.color.toUpperCase()} · {date(r)}
         </Text>
       </View>
       <Text style={s.caption}>{r.course}</Text>
+      <RoundSync compact sync={rounds} />
       <Text style={s.title}>
         Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
       </Text>
@@ -337,6 +344,7 @@ export function Golf({
                       persist({ ...r, finished: true });
                       selectTab("GPS & Shots");
                       open(undefined);
+                      rounds.refresh();
                     }),
                 },
               ],

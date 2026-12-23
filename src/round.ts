@@ -3,6 +3,8 @@ export type Tee = { color: string; yards: number[]; pars: number[] };
 export type Round = {
   id: string;
   course: string;
+  courseId?: string;
+  playedOn?: string;
   tee: Tee;
   hole: number;
   finished: boolean;
