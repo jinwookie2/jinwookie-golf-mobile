@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Alert } from "react-native";
-import { styles as s } from "../shared/styles";
+import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import courses from "../../courses.json";
 import { summary, startRound, type Round } from "../../round";
@@ -21,6 +21,7 @@ export function RoundList({
   resume: (r: Round) => void;
   remove: (id: string) => void;
 }) {
+  const s = useStyles();
   return (
     <>
       <Text style={s.kicker}>BERGEN COUNTY / NJ</Text>

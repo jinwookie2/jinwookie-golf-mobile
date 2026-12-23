@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Alert } from "react-native";
-import { labels, styles as s } from "./scoringStyles";
+import { labels, useStyles } from "./scoringStyles";
 import { ScoreButton } from "./ScoreButton";
 import {
   type Round,
@@ -17,6 +17,7 @@ export function Scoring({
   r: Round;
   save: (next: Round) => void;
 }) {
+  const s = useStyles();
   const h = r.hole,
     par = r.tee.pars[h - 1],
     score = r.scores[h],

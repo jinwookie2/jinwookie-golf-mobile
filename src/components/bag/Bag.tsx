@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { View, Text, Alert, Pressable, TextInput } from "react-native";
-import { styles as s } from "../shared/styles";
+import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import { randomUUID } from "expo-crypto";
 import type { useBag } from "../../useBag";
@@ -21,6 +21,7 @@ export function Bag({
   sync: ReturnType<typeof useBag>;
   close: () => void;
 }) {
+  const s = useStyles();
   const { clubs, update, status, resolve, refresh, remote, setEditing } = sync;
   const [editing, selectClub] = useState<Club>();
   function edit(club?: Club) {

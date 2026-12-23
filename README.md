@@ -44,3 +44,9 @@ Tap a scorecard row to inspect that hole. Front and back totals use the full tee
 ### Round history and missed shots
 
 Review a saved round and select a hole in GPS & Shots. A dot marks holes with recorded distances. Tap a shot to change its club, remove it or insert a missed shot. Select a recorded walking position or estimate a percentage along the shot line. Use Recover from walk to pick a start and end on one uninterrupted walk. The trail covers the round, so check the time and hole before saving. Finish from walk can supply a missing endpoint. Estimates are labeled and shot edits leave the score unchanged. Undo the last edit before leaving the hole. History stays on this device.
+
+### Google and appearance
+
+Enable Google for sign-in and signup in the same Clerk instance as the web app. Enable the Native API and add `com.jinwookie2.golf://oauth-native-callback` to Clerk’s allowed mobile redirect URLs. Rebuild the native app after changing the scheme. Google sign-in opens the system browser and returns to the app. Test successful return and cancellation on each platform. Email verification remains available.
+
+The sun or moon in the header switches between the web palettes. The selection is stored on this device and defaults to dark.

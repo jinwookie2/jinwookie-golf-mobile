@@ -1,6 +1,7 @@
+import { useColors } from "../shared/theme";
 import React, { useState } from "react";
 import { View, Text, Pressable } from "react-native";
-import { labels, styles as s } from "./scoringStyles";
+import { labels, useStyles } from "./scoringStyles";
 import { ScoreButton } from "./ScoreButton";
 import { type Round, counts, summary, relative } from "../../round";
 function code(value?: string) {
@@ -13,6 +14,8 @@ function Cells({
   values: (string | number)[];
   accent?: boolean;
 }) {
+  const s = useStyles();
+  const colors = useColors();
   return (
     <View style={s.cells}>
       {values.map((v, i) => (
@@ -21,7 +24,7 @@ function Cells({
           style={[
             s.cell,
             i === 1 && { flex: 1.4 },
-            (accent || i === 3) && { color: "#b6eb99", fontWeight: "800" },
+            (accent || i === 3) && { color: colors.primary, fontWeight: "800" },
           ]}
         >
           {v}
@@ -37,6 +40,8 @@ export function Scorecard({
   r: Round;
   choose: (h: number) => void;
 }) {
+  const s = useStyles();
+  const colors = useColors();
   const [stats, toggle] = useState(false);
   const all = summary(r);
   const holes = r.tee.pars.map((_, i) => i + 1);
@@ -117,7 +122,11 @@ export function Scorecard({
                   onPress={() => choose(h)}
                   style={{
                     backgroundColor:
-                      h === r.hole ? "#345d46" : h % 2 ? "#1c4032" : "#16362a",
+                      h === r.hole
+                        ? colors.selected
+                        : h % 2
+                          ? colors.card
+                          : colors.stripe,
                   }}
                 >
                   <Cells
