@@ -1,12 +1,14 @@
+import { ShotHistory } from "./ShotHistory";
 import React from "react";
 import { View, Text } from "react-native";
 import { styles as s } from "../shared/styles";
 import { Button } from "../shared/Button";
 import type { Club } from "../../bag";
 import { setScore, setMarks, minimum, type Round } from "../../round";
-import { yards, cancelShot, type Mark } from "../../shots";
+import { yards, cancelShot, type Mark, type WalkPoint } from "../../shots";
 import { gpsAccuracy } from "../../accuracy";
 type Props = {
+  walk: WalkPoint[];
   r: Round;
   gps: boolean;
   setGps: (value: boolean) => void;
@@ -20,6 +22,7 @@ type Props = {
   persist: (round: Round) => void;
 };
 export function ShotPanel({
+  walk,
   r,
   gps,
   setGps,
@@ -58,7 +61,6 @@ export function ShotPanel({
   }
   return (
     <>
-      {" "}
       {!r.finished && (
         <>
           <View style={s.hero}>
@@ -112,7 +114,7 @@ export function ShotPanel({
           <View style={s.row}>
             <Button
               label="Undo"
-              disabled={!marks.length && !undo?.length}
+              disabled={!marks.length && !undo}
               action={() => save(undo ?? marks.slice(0, -1), true)}
             />
             {last?.club && (
@@ -132,13 +134,17 @@ export function ShotPanel({
           </View>
         </>
       )}
-      {marks.map((m, i) =>
-        m.club && marks[i + 1] ? (
-          <Text style={s.line} key={i}>
-            {m.club.name} · {Math.round(yards(m, marks[i + 1]))} yd
-          </Text>
-        ) : null,
+      <ShotHistory
+        key={r.id + "-" + h + "-" + marks.length}
+        marks={marks}
+        clubs={clubs}
+        walk={walk}
+        save={save}
+      />
+      {r.finished && undo && (
+        <Button label="Undo shot edit" action={() => save(undo, true)} />
       )}
+      {r.finished && !clubs.length && manage}
       <View style={s.row}>
         <Text style={s.line}>Score {r.scores[h] ?? "—"}</Text>
         {!r.finished && (
