@@ -27,7 +27,13 @@ export function useRounds(owner: string) {
   const [pending, setPending] = useState(true);
   const schedule = useRef<ReturnType<typeof scheduler> | null>(null);
   const reload = () => setList(readRounds(db, owner));
-  const refresh = () => schedule.current?.refresh();
+  // Only a user-initiated refresh should show the pull-down spinner.
+  const [refreshing, setRefreshing] = useState(false);
+  function refresh() {
+    if (!schedule.current) return;
+    setRefreshing(true);
+    schedule.current.refresh();
+  }
   function save(round: Round) {
     saveRound(db, owner, round);
     reload();
@@ -68,6 +74,7 @@ export function useRounds(owner: string) {
       (next, busy) => {
         setResult(next);
         setPending(busy);
+        if (!busy) setRefreshing(false);
       },
       () => pendingIds(db, owner),
     );
@@ -82,5 +89,5 @@ export function useRounds(owner: string) {
       sub.remove();
     };
   }, [owner]);
-  return { list, save, remove, refresh, pending, choose, ...result };
+  return { list, save, remove, refresh, refreshing, pending, choose, ...result };
 }

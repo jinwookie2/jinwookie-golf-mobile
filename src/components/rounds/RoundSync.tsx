@@ -15,29 +15,20 @@ export function RoundSync({
 }) {
   const s = useStyles();
   const { pending, offline, restored, conflicts } = sync;
-  const status = pending
-    ? "Syncing rounds…"
-    : offline
-      ? "Rounds saved on this phone. Sync will retry."
-      : conflicts.length
-        ? "Choose a version in My rounds."
-        : "Rounds synced";
-  if (compact)
-    return pending || offline || conflicts.length ? (
-      <Text style={offline || conflicts.length ? s.warn : s.caption}>
-        {status}
+  if (!offline && !conflicts.length && (compact || !restored)) return null;
+  const warning = "Rounds saved on this phone. Sync will retry.";
+  if (compact) {
+    return (
+      <Text style={s.warn}>
+        {conflicts.length ? "Choose a version in Rounds." : warning}
       </Text>
-    ) : null;
+    );
+  }
   return (
     <View style={{ gap: 8 }}>
-      <View style={s.row}>
-        <Text style={s.caption}>{status}</Text>
-        <Button
-          label={offline ? "Retry sync" : "Sync now"}
-          disabled={pending}
-          action={sync.refresh}
-        />
-      </View>
+      {offline && (
+        <Text style={s.warn}>{warning} Pull down to retry now.</Text>
+      )}
       {restored && (
         <Text style={s.warn}>
           A round changed after you deleted it here. The newer account copy was
