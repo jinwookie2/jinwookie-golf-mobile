@@ -3,7 +3,7 @@ import { View, Text, Alert } from "react-native";
 import { styles as s } from "../shared/styles";
 import { Button } from "../shared/Button";
 import courses from "../../courses.json";
-import { startRound, type Round } from "../../round";
+import { summary, startRound, type Round } from "../../round";
 import { date } from "./date";
 type Course = (typeof courses)[number];
 export function RoundList({
@@ -48,45 +48,62 @@ export function RoundList({
           }}
         />
       ))}
-      <Text style={s.title}>On this phone</Text>
+      <Text style={s.title}>Round history</Text>
       {!list.length && (
         <Text style={s.caption}>
           Rounds, shots and walks stay on this device.
         </Text>
       )}
-      {list.map((r) => (
-        <View key={r.id} style={s.row}>
-          <Button
-            label={
-              date(r.id) +
-              " · " +
-              r.course.split(" ")[0] +
-              (r.finished ? " · Review" : " · Resume")
-            }
-            action={() => {
-              resume(r);
-            }}
-          />
-          <Button
-            label="Delete"
-            action={() =>
-              Alert.alert(
-                "Delete local round?",
-                r.course + " including shots and route.",
-                [
-                  { text: "Keep" },
-                  {
-                    text: "Delete",
-                    onPress: () => {
-                      remove(r.id);
-                    },
-                  },
-                ],
-              )
-            }
-          />
-        </View>
-      ))}
+      {list.map((r) => {
+        const totals = summary(r);
+        const shots = Object.values(r.marks).reduce(
+          (sum, ms) => sum + ms.filter((m, i) => m.club && ms[i + 1]).length,
+          0,
+        );
+        return (
+          <View key={r.id} style={s.hero}>
+            <Text style={s.kicker}>
+              {date(r.id)} · {r.tee.color.toUpperCase()} ·{" "}
+              {r.finished ? "FINISHED" : "IN PROGRESS"}
+            </Text>
+            <Text style={s.line}>{r.course}</Text>
+            <Text style={s.caption}>
+              {totals.played}/{r.tee.pars.length} scored · {totals.strokes}{" "}
+              strokes · {totals.delta}
+            </Text>
+            <Text style={s.caption}>
+              {shots} tracked shots · {totals.stat("putts").total ?? "—"} putts
+            </Text>
+            <View style={s.row}>
+              <Button
+                label={r.finished ? "Review" : "Resume"}
+                primary
+                action={() => {
+                  resume(r);
+                }}
+              />
+              <Button
+                label="Delete"
+                action={() =>
+                  Alert.alert(
+                    "Delete local round?",
+                    r.course + " including shots and route.",
+                    [
+                      { text: "Keep" },
+                      {
+                        text: "Delete",
+                        onPress: () => {
+                          remove(r.id);
+                        },
+                      },
+                    ],
+                  )
+                }
+              />
+            </View>
+          </View>
+        );
+      })}
     </>
   );
 }

@@ -34,3 +34,7 @@ Use only trusted test builds. Expo prebuild uses a development signing key in th
 GPS & Shots opens first. Choose Scoring to record strokes, fairways, greens in regulation, putts, chips, greenside bunker shots and penalties. Include penalties in strokes. Zero records an observed count, while a dash means untracked. Clear hole score leaves GPS shots intact.
 
 Tap a scorecard row to inspect that hole. Front and back totals use the full tee yardage and par. Score relative to par uses only scored holes. Fairway accuracy excludes par 3s. Finished rounds are read-only. Scores and stats stay on the phone with the rest of the round.
+
+### Round history and missed shots
+
+Review a saved round and select a hole in GPS & Shots. A dot marks holes with recorded distances. Tap a shot to change its club, remove it or insert a missed shot. Select a recorded walking position or estimate a percentage along the shot line. Use Recover from walk to pick a start and end on one uninterrupted walk. The trail covers the round, so check the time and hole before saving. Finish from walk can supply a missing endpoint. Estimates are labeled and shot edits leave the score unchanged. Undo the last edit before leaving the hole. History stays on this device.

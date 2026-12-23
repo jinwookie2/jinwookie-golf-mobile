@@ -210,6 +210,24 @@ export function Golf({
           />
         ))}
       </View>
+      {r.finished && tab === "GPS & Shots" && (
+        <View style={s.row}>
+          {r.tee.pars.map((_, i) => (
+            <Button
+              key={i}
+              primary={h === i + 1}
+              label={
+                String(i + 1) +
+                (r.marks[i + 1]?.some((m, j, ms) => m.club && ms[j + 1])
+                  ? " •"
+                  : "")
+              }
+              action={() => change(i + 1)}
+            />
+          ))}
+          <Text style={s.caption}>• Holes with tracked shots</Text>
+        </View>
+      )}
       {tab === "Scorecard" ? (
         <Scorecard r={r} choose={(n) => change(n, true)} />
       ) : (
@@ -218,6 +236,7 @@ export function Golf({
             <Scoring r={r} save={persist} />
           ) : (
             <ShotPanel
+              walk={walk}
               r={r}
               gps={gps}
               setGps={setGps}
