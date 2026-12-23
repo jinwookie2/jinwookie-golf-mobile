@@ -5,7 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 export function Screen({
   children,
   scroll,
-}: React.PropsWithChildren<{ scroll?: React.RefObject<ScrollView | null> }>) {
+  refreshControl,
+}: React.PropsWithChildren<{
+  scroll?: React.RefObject<ScrollView | null>;
+  refreshControl?: React.ComponentProps<typeof ScrollView>["refreshControl"];
+}>) {
   const colors = useColors();
   const { bottom } = useSafeAreaInsets();
   return (
@@ -13,6 +17,7 @@ export function Screen({
       style={{ flex: 1, backgroundColor: colors.background }}
       automaticallyAdjustKeyboardInsets
       ref={scroll}
+      refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
         padding: 18,

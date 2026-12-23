@@ -4,7 +4,6 @@ import { useGolf } from "../../../GolfProvider";
 import { Screen } from "../../../Screen";
 import { Button } from "../../../components/shared/Button";
 import { useStyles } from "../../../components/shared/styles";
-import { RoundSync } from "../../../components/rounds/RoundSync";
 export default function Home() {
   const { rounds, sync } = useGolf();
   const active = rounds.list.find((r) => !r.finished);
@@ -32,7 +31,6 @@ export default function Home() {
         }
         action={() => router.push("/bag")}
       />
-      <RoundSync sync={rounds} />
     </Screen>
   );
 }
