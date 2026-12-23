@@ -37,7 +37,7 @@ export function playedOn(r: Pick<Round, "id" | "playedOn">) {
   ].join("-");
 }
 
-// Send a whitelist of golf fields. Walk routes, step counts, live GPS readings
+// Send a whitelist of golf fields. Walk routes, live GPS readings
 // and the last viewed hole are device state.
 export function encode(r: Round, courses: Course[]): Data {
   const courseId = r.courseId ?? courses.find((c) => c.name === r.course)?.id;

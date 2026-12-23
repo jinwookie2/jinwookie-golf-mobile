@@ -72,7 +72,7 @@ export function RoundSync({
               : "Replace local scores and shots with the account version. Your walk stays on this phone."
             : usePhone
               ? "Save this local copy as a new round in your account."
-              : "Delete this phone’s copy, including its walk and steps.";
+              : "Delete this phone’s copy, including its walk.";
           Alert.alert(title + "?", body, [
             { text: "Cancel" },
             { text: title, onPress: () => sync.choose(conflict, usePhone) },

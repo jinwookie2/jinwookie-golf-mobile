@@ -270,8 +270,8 @@ function Login() {
         }}
       />
       <Text style={styles.body}>
-        Rounds and shot positions sync to your account. Walks and steps stay on
-        this phone.
+        Rounds and shot positions sync to your account. Walks stay on this
+        phone.
       </Text>
     </View>
   );

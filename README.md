@@ -7,16 +7,16 @@ The default public Clerk key points to the same development instance as the webs
 ## Test a round
 
 1. Enable GPS outdoors and grant precise location. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
-2. Choose Record walk for optional route logging. Allow notifications and physical activity. On supported phones the step counter measures changes since its first sensor event. Without activity permission you can still record GPS. Lock the screen and walk for five minutes. Open the app and check that the route and count advanced. The live GPS switch is independent of walk recording.
+2. Choose Record walk to save a local GPS point about every 15 seconds, even while stationary. On Android, allow notifications. Lock the screen and walk for five minutes, then check the route and GPS point count. Weak fixes over 20 m are skipped. Background scheduling can delay updates. Live shot distance uses a separate, faster GPS feed.
 3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Delete queues removal from the account and removes the local round and associated activity.
 
-The walk uses an Android location foreground service initiated while the app is visible. It does not request always-on location. Battery restrictions, killing the app, or rebooting may interrupt capture. GPS route mileage is approximate and includes cart travel. Step and route behavior requires testing on the target phone.
+The walk uses an Android location foreground service initiated while the app is visible. It does not request always-on location. Battery restrictions, killing the app, or rebooting may interrupt capture. GPS route mileage is approximate and includes cart travel. Route behavior requires testing on the target phone.
 
-Round data is cached in app-private SQLite. Only scores, round metadata and shot positions sync. Walking routes and step counts remain on the device. Uninstalling clears local activity and any edits that have not synced.
+Round data is cached in app-private SQLite. Only scores, round metadata and shot positions sync. Walking routes remain on the device. Uninstalling clears local activity and any edits that have not synced.
 
 ## Build and install
 
-Use Node 24, JDK 17, Android SDK 36, and the NDK requested by Expo SDK 54. Run npm ci, npm run typecheck, npm test, then npm run bundle. Expo Go cannot load the native step module.
+Use Node 24, JDK 17, Android SDK 36, and the NDK requested by Expo SDK 54. Run npm ci, npm run typecheck, npm test, then npm run bundle. Use a native build to test background location.
 
 For a standalone test APK run the Android test APK workflow or build locally.
 
@@ -33,7 +33,7 @@ Use only trusted test builds. Expo prebuild uses a development signing key in th
 
 The Android and iOS builds share the React Native screens. On a Mac with Xcode, CocoaPods and Node 24, run npm ci and npm run ios. Use npm run ios -- --device for a connected iPhone with an Apple development team configured. The simulator workflow produces a zipped .app for a compatible Mac simulator. It cannot be installed on an iPhone. Physical distribution needs a signed device build.
 
-Use a physical iPhone for GPS and motion testing. Start Record walk in the foreground with precise location enabled. iOS displays the location indicator while recording. Motion access is optional. Core Motion supplies steps for each recording interval when the app refreshes or stops recording. Test locking the screen, pausing, resuming and ending the walk. Force quitting can lose unsampled activity.
+Use a physical iPhone for GPS testing. Start Record walk in the foreground with precise location enabled. iOS displays the location indicator while recording. Test locking the screen, pausing, resuming and ending the walk. Force quitting can lose unsampled activity.
 
 ### Scoring and scorecard
 
