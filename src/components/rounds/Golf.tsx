@@ -9,43 +9,30 @@ import {
 } from "react-native";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
-import { useBag } from "../../useBag";
-import { useRounds } from "../../sync/useRounds";
 import { RoundSync } from "./RoundSync";
 import * as Location from "expo-location";
-import { useCourses } from "../../sync/useCourses";
 import { point, route, record, stop } from "../../activity";
 import type { Round } from "../../round";
 import { walkYards, type Mark } from "../../shots";
 import { date } from "./date";
-import { Bag } from "../bag/Bag";
-import { RoundList } from "./RoundList";
 import { ShotPanel } from "../shots/ShotPanel";
 import { Scoring } from "../scoring/Scoring";
 import { Scorecard } from "../scoring/Scorecard";
 import { Trail } from "../walking/Trail";
+
+import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { useGolf } from "../../GolfProvider";
 export function Golf({
-  owner,
-  account,
   scroll,
 }: {
-  owner: string;
-  account: React.ReactNode;
   scroll: React.RefObject<ScrollView | null>;
 }) {
+  const { id: active } = useLocalSearchParams<{ id: string }>();
+  const { rounds, sync } = useGolf();
+  const { clubs } = sync;
+  const round = rounds.list.find((r) => r.id === active);
   const s = useStyles();
   const [tab, selectTab] = useState("GPS & Shots");
-  const [bag, showBag] = useState(false);
-  const sync = useBag(owner, bag);
-  const { clubs } = sync;
-  const rounds = useRounds(owner);
-  const { list } = rounds;
-  const [active, setActive] = useState(() => list.find((r) => !r.finished)?.id);
-  const round = list.find((r) => r.id === active);
-  const open = (r?: Round) => setActive(r?.id);
-  const courses = useCourses();
-  const [courseId, select] = useState(courses[0].id);
-  const course = courses.find((c) => c.id === courseId) ?? courses[0];
   const [gps, setGps] = useState(false);
   const [reading, setReading] = useState<Mark>();
   const [message, say] = useState("");
@@ -61,7 +48,7 @@ export function Golf({
   }, [round?.finished, walking]);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [scroll, id, round?.hole, tab, bag]);
+  }, [scroll, id, round?.hole, tab]);
   useEffect(() => {
     if (!id) return;
     const refresh = () => {
@@ -113,7 +100,6 @@ export function Golf({
   }, [gps, id, round?.finished]);
   function persist(next: Round) {
     rounds.save(next);
-    open(next);
   }
   async function activity(fn: () => Promise<void>) {
     setBusy(true);
@@ -135,37 +121,13 @@ export function Golf({
       void stop().catch(() => {});
     };
   }, []);
-  if (bag) return <Bag sync={sync} close={() => showBag(false)} />;
+  if (!round) return <Redirect href="/rounds" />;
   const manage = (
     <Button
       label={sync.status === "conflict" ? "My Bag · Choose version" : "My Bag"}
-      action={() => showBag(true)}
+      action={() => router.push("/bag")}
     />
   );
-  if (!round) {
-    function enter(r: Round, create = false) {
-      setUndo(undefined);
-      say("");
-      if (create) persist(r);
-      else open(r);
-    }
-    return (
-      <>
-        {account}
-        {manage}
-        <RoundSync sync={rounds} />
-        <RoundList
-          course={course}
-          courses={courses}
-          select={(c) => select(c.id)}
-          list={list}
-          start={(r) => enter(r, true)}
-          resume={enter}
-          remove={rounds.remove}
-        />
-      </>
-    );
-  }
   const r = round,
     h = r.hole,
     marks = r.marks[h] ?? [],
@@ -197,7 +159,7 @@ export function Golf({
               await pause();
               setGps(false);
               selectTab("GPS & Shots");
-              open(undefined);
+              router.dismissTo("/rounds");
             })
           }
         />
@@ -326,7 +288,7 @@ export function Golf({
                       setGps(false);
                       persist({ ...r, finished: true });
                       selectTab("GPS & Shots");
-                      open(undefined);
+                      router.dismissTo("/rounds");
                     }),
                 },
               ],

@@ -1,12 +1,13 @@
 import React, { useEffect } from "react";
-import { View, Pressable, Text, ScrollView, StatusBar } from "react-native";
-import { dark, light, Theme, useColors } from "./src/components/shared/theme";
-import { useStyles } from "./src/components/shared/styles";
+import { View, Pressable, Text, StatusBar } from "react-native";
+import { dark, light, Theme, useColors } from "../components/shared/theme";
+import { useStyles } from "../components/shared/styles";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { Account } from "./src/components/account/Account";
-import { db, stop } from "./src/activity";
-import { Golf } from "./src/components/rounds/Golf";
-export default function App() {
+import { Account } from "../components/account/Account";
+import { db, stop } from "../activity";
+import { Stack } from "expo-router";
+import { useAuth } from "@clerk/expo";
+export default function RootLayout() {
   const [day, setDay] = React.useState(() => {
     db.execSync(
       "CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
@@ -26,7 +27,9 @@ export default function App() {
   }
   return (
     <Theme.Provider value={day ? light : dark}>
-      <Shell toggle={toggle} />
+      <Account>
+        <Shell toggle={toggle} />
+      </Account>
     </Theme.Provider>
   );
 }
@@ -34,13 +37,16 @@ function Shell({ toggle }: { toggle: () => void }) {
   const colors = useColors();
   const s = useStyles();
   const day = colors === light;
-  const scroll = React.useRef<ScrollView>(null);
+  const { isLoaded, isSignedIn, userId } = useAuth();
   useEffect(() => {
     void stop().catch(() => {});
   }, []);
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+      <SafeAreaView
+        edges={["top", "left", "right"]}
+        style={{ flex: 1, backgroundColor: colors.background }}
+      >
         <StatusBar
           barStyle={day ? "dark-content" : "light-content"}
           backgroundColor={colors.background}
@@ -74,24 +80,28 @@ function Shell({ toggle }: { toggle: () => void }) {
             </Text>
           </Pressable>
         </View>
-        <ScrollView
-          automaticallyAdjustKeyboardInsets
-          ref={scroll}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 18, gap: 12, paddingBottom: 48 }}
-        >
-          <Account
-            play={(owner, account) => (
-              <Golf
-                scroll={scroll}
-                key={owner}
-                owner={owner}
-                account={account}
-              />
-            )}
-          />
-        </ScrollView>
+
+        {isLoaded && <Routes signedIn={!!isSignedIn && !!userId} />}
       </SafeAreaView>
     </SafeAreaProvider>
+  );
+}
+
+function Routes({ signedIn }: { signedIn: boolean }) {
+  const colors = useColors();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(signed-in)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="sign-in" />
+      </Stack.Protected>
+    </Stack>
   );
 }
