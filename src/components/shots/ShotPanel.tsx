@@ -1,11 +1,11 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { styles as s } from "./styles";
-import { Button } from "./Button";
-import type { Club } from "../bag";
-import { setScore, setMarks, minimum, type Round } from "../round";
-import { yards, cancelShot, type Mark } from "../shots";
-import { gpsAccuracy } from "../accuracy";
+import { styles as s } from "../shared/styles";
+import { Button } from "../shared/Button";
+import type { Club } from "../../bag";
+import { setScore, setMarks, minimum, type Round } from "../../round";
+import { yards, cancelShot, type Mark } from "../../shots";
+import { gpsAccuracy } from "../../accuracy";
 type Props = {
   r: Round;
   gps: boolean;

@@ -1,10 +1,10 @@
 import React, { useEffect } from "react";
 import { Text, ScrollView, StatusBar } from "react-native";
-import { styles as s } from "./src/components/styles";
+import { styles as s } from "./src/components/shared/styles";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { Account } from "./src/account";
+import { Account } from "./src/components/account/Account";
 import { stop } from "./src/activity";
-import { Golf } from "./src/components/Golf";
+import { Golf } from "./src/components/rounds/Golf";
 export default function App() {
   const scroll = React.useRef<ScrollView>(null);
   useEffect(() => {

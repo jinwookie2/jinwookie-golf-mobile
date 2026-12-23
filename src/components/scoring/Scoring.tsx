@@ -9,7 +9,7 @@ import {
   minimum,
   setScore,
   setDetails,
-} from "../round";
+} from "../../round";
 export function Scoring({
   r,
   save,

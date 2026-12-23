@@ -1,9 +1,9 @@
 import React from "react";
 import { View, Text, Alert } from "react-native";
-import { styles as s } from "./styles";
-import { Button } from "./Button";
-import courses from "../courses.json";
-import { startRound, type Round } from "../round";
+import { styles as s } from "../shared/styles";
+import { Button } from "../shared/Button";
+import courses from "../../courses.json";
+import { startRound, type Round } from "../../round";
 import { date } from "./date";
 type Course = (typeof courses)[number];
 export function RoundList({

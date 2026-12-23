@@ -1,21 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, AppState, Alert, ScrollView } from "react-native";
-import { styles as s } from "./styles";
-import { Button } from "./Button";
-import { useBag } from "../useBag";
-import { saveRound, readRounds, deleteRound } from "../profiles";
+import { styles as s } from "../shared/styles";
+import { Button } from "../shared/Button";
+import { useBag } from "../../useBag";
+import { saveRound, readRounds, deleteRound } from "../../profiles";
 import * as Location from "expo-location";
-import courses from "../courses.json";
-import { db, point, route, record, stop, steps } from "../activity";
-import type { Round } from "../round";
-import { walkYards, type Mark } from "../shots";
+import courses from "../../courses.json";
+import { db, point, route, record, stop, steps } from "../../activity";
+import type { Round } from "../../round";
+import { walkYards, type Mark } from "../../shots";
 import { date } from "./date";
-import { Bag } from "./Bag";
+import { Bag } from "../bag/Bag";
 import { RoundList } from "./RoundList";
-import { ShotPanel } from "./ShotPanel";
-import { Scoring } from "./Scoring";
-import { Scorecard } from "./Scorecard";
-import { Trail } from "./Trail";
+import { ShotPanel } from "../shots/ShotPanel";
+import { Scoring } from "../scoring/Scoring";
+import { Scorecard } from "../scoring/Scorecard";
+import { Trail } from "../walking/Trail";
 export function Golf({
   owner,
   account,

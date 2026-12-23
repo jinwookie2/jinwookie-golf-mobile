@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, Text } from "react-native";
-import { styles as s } from "./styles";
-import type { route } from "../activity";
+import { styles as s } from "../shared/styles";
+import type { route } from "../../activity";
 export function Trail({ points }: { points: ReturnType<typeof route> }) {
   const [width, measure] = useState(0);
   const origin = points[0];

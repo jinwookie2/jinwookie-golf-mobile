@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { View, Text, Pressable } from "react-native";
 import { labels, styles as s } from "./scoringStyles";
 import { ScoreButton } from "./ScoreButton";
-import { type Round, counts, summary, relative } from "../round";
+import { type Round, counts, summary, relative } from "../../round";
 function code(value?: string) {
   return value === "long" ? "Lg" : (value?.[0].toUpperCase() ?? "—");
 }

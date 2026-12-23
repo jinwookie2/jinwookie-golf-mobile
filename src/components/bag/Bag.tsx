@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { View, Text, Alert, Pressable, TextInput } from "react-native";
-import { styles as s } from "./styles";
-import { Button } from "./Button";
+import { styles as s } from "../shared/styles";
+import { Button } from "../shared/Button";
 import { randomUUID } from "expo-crypto";
-import type { useBag } from "../useBag";
-import { parseClub, type Club } from "../bag";
+import type { useBag } from "../../useBag";
+import { parseClub, type Club } from "../../bag";
 function describeClub(c: Club) {
   return [
     c.name,
