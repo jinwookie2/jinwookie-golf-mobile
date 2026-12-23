@@ -29,6 +29,12 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 Use only trusted test builds. Expo prebuild uses a development signing key in this project. Replace it with private signing credentials before store distribution. No Google Play account or Metro server is required for sideloading the bundled build.
 
+### iPhone and simulator
+
+The Android and iOS builds share the React Native screens. On a Mac with Xcode, CocoaPods and Node 24, run npm ci and npm run ios. Use npm run ios -- --device for a connected iPhone with an Apple development team configured. The simulator workflow produces a zipped .app for a compatible Mac simulator. It cannot be installed on an iPhone. Physical distribution needs a signed device build.
+
+Use a physical iPhone for GPS and motion testing. Start Record walk in the foreground with precise location enabled. iOS displays the location indicator while recording. Motion access is optional. Core Motion supplies steps for each recording interval when the app refreshes or stops recording. Test locking the screen, pausing, resuming and ending the walk. Force quitting can lose unsampled activity.
+
 ### Scoring and scorecard
 
 GPS & Shots opens first. Choose Scoring to record strokes, fairways, greens in regulation, putts, chips, greenside bunker shots and penalties. Include penalties in strokes. Zero records an observed count, while a dash means untracked. Clear hole score leaves GPS shots intact.

@@ -50,9 +50,13 @@ export function Golf({
   }, [scroll, id, round?.hole, tab, bag]);
   useEffect(() => {
     if (!id) return;
+    let revision = 0;
     const refresh = () => {
+      const current = ++revision;
       setWalk(route(id));
-      setCount(steps.count(id));
+      void Promise.resolve(steps.count(id)).then((value) => {
+        if (current === revision) setCount(value);
+      });
     };
     refresh();
     const timer = setInterval(refresh, 5000);
@@ -60,6 +64,7 @@ export function Golf({
       if (state === "active") refresh();
     });
     return () => {
+      revision++;
       clearInterval(timer);
       sub.remove();
     };

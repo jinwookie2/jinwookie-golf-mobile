@@ -8,12 +8,7 @@ import { PermissionsAndroid, Platform } from "react-native";
 import { gpsAccuracy } from "./accuracy";
 import type { Mark } from "./shots";
 
-export const steps = requireNativeModule<{
-  start(id: string): boolean;
-  count(id: string): number;
-  stop(): void;
-  remove(id: string): void;
-}>("RoundSteps");
+import { iosSteps } from "./iosSteps";
 const task = "golf-walk";
 export const db = openDatabaseSync("golf.db");
 db.execSync(`
@@ -23,6 +18,16 @@ CREATE TABLE IF NOT EXISTS walk(id TEXT, segment INTEGER, at INTEGER, lat REAL, 
 CREATE TABLE IF NOT EXISTS session(id TEXT, since INTEGER);
 `);
 prepareRounds(db);
+export const steps =
+  Platform.OS === "ios"
+    ? iosSteps(db, (from, to) => Pedometer.getStepCountAsync(from, to))
+    : requireNativeModule<{
+        start(id: string): boolean;
+        count(id: string): number;
+        stop(): void;
+        remove(id: string): void;
+      }>("RoundSteps");
+
 export function point(p: Location.LocationObject): Mark {
   return {
     lat: p.coords.latitude,
@@ -76,20 +81,26 @@ export async function stop() {
 }
 
 async function stopSensors() {
-  steps.stop();
+  const finalCount = steps.stop();
   db.runSync("DELETE FROM session");
   if (await Location.hasStartedLocationUpdatesAsync(task))
     await Location.stopLocationUpdatesAsync(task);
+  await finalCount;
 }
 export async function record(id: string) {
   const request = ++generation;
   if (!(await Location.requestForegroundPermissionsAsync()).granted)
     throw Error("Allow precise location to record a walk.");
-  if (Number(Platform.Version) >= 33)
+  if (Platform.OS === "android" && Number(Platform.Version) >= 33)
     await PermissionsAndroid.request(
       PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
     );
-  const motion = (await Pedometer.requestPermissionsAsync()).granted;
+  if (request !== generation) return false;
+  const motion = await (async () => {
+    if (Platform.OS === "ios" && !(await Pedometer.isAvailableAsync()))
+      return false;
+    return (await Pedometer.requestPermissionsAsync()).granted;
+  })().catch(() => false);
   if (request !== generation) return false;
   await stopSensors();
   if (request !== generation) return false;
@@ -99,11 +110,19 @@ export async function record(id: string) {
       accuracy: Location.Accuracy.High,
       distanceInterval: 8,
       timeInterval: 10000,
-      foregroundService: {
-        notificationTitle: "Jinwookie Golf",
-        notificationBody: "Recording your walk. Open the app to stop.",
-        killServiceOnDestroy: true,
-      },
+      ...(Platform.OS === "ios"
+        ? {
+            showsBackgroundLocationIndicator: true,
+            pausesUpdatesAutomatically: false,
+            activityType: Location.ActivityType.Fitness,
+          }
+        : {
+            foregroundService: {
+              notificationTitle: "Jinwookie Golf",
+              notificationBody: "Recording your walk. Open the app to stop.",
+              killServiceOnDestroy: true,
+            },
+          }),
     });
     if (request !== generation) {
       await stopSensors();
