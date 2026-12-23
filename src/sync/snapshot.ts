@@ -1,23 +1,11 @@
 import type { Details, Round, Tee } from "../round";
-import type { Mark } from "../shots";
 
-type Score = {
-  strokes: number;
-  drive: Details["drive"] | null;
-  gir: boolean | null;
-  girMiss: Exclude<Details["green"], "miss" | "hit"> | null;
-  putts: number | null;
-  chips: number | null;
-  greensideBunkerShots: number | null;
-  penalties: number | null;
-};
-export type Data = {
-  courseId: string;
-  color: string;
-  playedOn: string;
-  finished: boolean;
+import type { RoundData, ScoreInput } from "../golf";
+
+// The encoder always writes null for an untracked drive, never undefined.
+type Score = ScoreInput & { drive: NonNullable<Details["drive"]> | null };
+export type Data = Omit<RoundData, "scores"> & {
   scores: { number: number; score: Score }[];
-  tracks: { number: number; marks: Mark[] }[];
 };
 export type Snapshot = {
   id: string;

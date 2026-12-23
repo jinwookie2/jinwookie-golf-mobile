@@ -1,7 +1,8 @@
+import { catalogPath } from "../golf.ts";
 import type { Course } from "./snapshot";
 
 export type Catalog = { at: number; courses: Course[] };
-const endpoint = "https://jinwookie-golf-api.vercel.app/api/courses/catalog";
+const endpoint = "https://jinwookie-golf-api.vercel.app" + catalogPath;
 
 function validHoles(values: unknown) {
   return (

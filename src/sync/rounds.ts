@@ -1,3 +1,4 @@
+import {newRoundId} from "../golf.ts";
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Round } from "../round";
 import { readRounds, saveRound } from "../profiles.ts";
@@ -27,12 +28,6 @@ type Context = {
   changed: (id: string) => void;
 };
 
-// Keep local timestamp IDs stable because they also key walks.
-// Use a time-ordered UUID for cloud history, persisted before the first PUT.
-function remoteId(uuid: () => string) {
-  const time = Date.now().toString(16).padStart(12, "0");
-  return time.slice(0, 8) + "-" + time.slice(8) + "-7" + uuid().slice(15);
-}
 function links(db: SQLiteDatabase, owner: string, id?: string) {
   return db
     .getAllSync<{ id: string; remote: string; state: string }>(
@@ -147,7 +142,7 @@ export async function syncRounds(
       saveRound(db, owner, round);
       changed(round.id);
     }
-    const link = { id: round.id, remote: remoteId(uuid), base: null };
+    const link = { id: round.id, remote: newRoundId(uuid), base: null };
     remember(db, owner, link);
     queue.unshift(link);
   }

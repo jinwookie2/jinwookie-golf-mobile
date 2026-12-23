@@ -237,7 +237,7 @@ test("authenticated pagination and guarded writes", async (t) => {
     rows.push({ url, opts });
     if (opts.method === "PUT") return new Response(null, { status: 409 });
     if (opts.method === "DELETE") return new Response(null, { status: 204 });
-    const next = url.includes("&before=");
+    const next = url.includes("?before=");
     return Response.json({
       rounds: [{ id: next ? "b" : "c", version: "v" }],
       before: next ? null : "c",
@@ -249,6 +249,8 @@ test("authenticated pagination and guarded writes", async (t) => {
     new AbortController().signal,
   );
   assert.equal((await api.index()).length, 2);
+  assert.equal(new URL(rows[0].url).search, "");
+  assert.equal(new URL(rows[1].url).search, "?before=c");
   await assert.rejects(api.put("c", "v", data), Stale);
   await api.remove("c", "v");
   assert.equal(rows[3].opts.headers["If-Match"], '"v"');
@@ -410,4 +412,14 @@ test("pre-ID rounds sync without a catalog and newer IDs take precedence", () =>
     () => encode({ ...source, course: "Unknown" }),
     /Unknown course/,
   );
+});
+
+test("shared round details retain only the offline snapshot", async (t) => {
+  const api = client("alice", async () => "fixture", new AbortController().signal);
+  t.mock.method(globalThis, "fetch", async (url) => {
+    assert.equal(new URL(url).search, "");
+    assert.equal(new URL(url).pathname, "/api/rounds/" + fixture.id);
+    return Response.json({...fixture, summary:{strokes:4}, scoreVersion:"v"});
+  });
+  assert.deepEqual(await api.load(fixture.id), fixture);
 });
