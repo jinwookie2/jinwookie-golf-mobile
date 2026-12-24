@@ -11,10 +11,23 @@
       "permissions": [
         "android.permission.POST_NOTIFICATIONS"
       ],
-      "versionCode": 10
+      "versionCode": 10,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#102e24"
+      }
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#102e24",
+          "image": "./assets/splash.png",
+          "imageWidth": 148,
+          "resizeMode": "contain"
+        }
+      ],
       [
         "expo-location",
         {
@@ -28,13 +41,11 @@
       "expo-sqlite",
       "expo-secure-store"
     ],
-    "splash": {
-      "backgroundColor": "#102e24"
-    },
     "ios": {
       "bundleIdentifier": "com.jinwookie2.golf",
       "buildNumber": "4",
       "supportsTablet": false
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
