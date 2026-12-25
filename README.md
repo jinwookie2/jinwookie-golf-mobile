@@ -6,7 +6,7 @@ The default public Clerk key points to the same development instance as the webs
 
 ## Test a round
 
-1. Enable GPS outdoors and grant precise location. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
+1. Live GPS starts automatically in an active round. Grant precise location outdoors. Step tracking defaults on for each new round and saves totals locally. Background steps may be missed. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
 2. Choose Record walk to save a local GPS point about every 15 seconds, even while stationary. On Android, allow notifications. Lock the screen and walk for five minutes, then check the route and GPS point count. Weak fixes over 20 m are skipped. Background scheduling can delay updates. Live shot distance uses a separate, faster GPS feed.
 3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Delete queues removal from the account and removes the local round and associated activity.
 

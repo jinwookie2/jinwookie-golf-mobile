@@ -9,6 +9,7 @@
       "package": "com.jinwookie2.golf",
       "allowBackup": false,
       "permissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.POST_NOTIFICATIONS"
       ],
       "versionCode": 10,
@@ -37,6 +38,10 @@
           "locationAlwaysAndWhenInUsePermission": "Record your golf walk while the app is in the background.",
           "locationAlwaysPermission": false
         }
+      ],
+      [
+        "expo-sensors",
+        { "motionPermission": "Count your steps during golf rounds when step tracking is on." }
       ],
       "expo-sqlite",
       "expo-secure-store"
