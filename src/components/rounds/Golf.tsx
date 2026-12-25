@@ -10,8 +10,8 @@ import {
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import { RoundSync } from "./RoundSync";
-import * as Location from "expo-location";
-import { point, route, record, stop } from "../../activity";
+import { useTracking } from "./useTracking";
+import { route, record, stop } from "../../activity";
 import type { Round } from "../../round";
 import { walkYards, type Mark } from "../../shots";
 import { date } from "./date";
@@ -33,8 +33,7 @@ export function Golf({
   const round = rounds.list.find((r) => r.id === active);
   const s = useStyles();
   const [tab, selectTab] = useState("GPS & Shots");
-  const [gps, setGps] = useState(false);
-  const [reading, setReading] = useState<Mark>();
+  const { gps, reading, steps, stepError } = useTracking(round);
   const [message, say] = useState("");
   const [undo, setUndo] = useState<Mark[]>();
   const [busy, setBusy] = useState(false);
@@ -65,39 +64,10 @@ export function Golf({
     };
   }, [id]);
   useEffect(() => {
-    if (!gps || !id || round?.finished) return;
-    let done = false,
-      watch: Location.LocationSubscription | undefined;
+    if (!id || round?.finished) return;
     const timer = setInterval(() => tick(Date.now()), 1000);
-    async function begin() {
-      if (!(await Location.requestForegroundPermissionsAsync()).granted)
-        throw Error();
-      if (done) return;
-      watch = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 1500,
-          distanceInterval: 0,
-        },
-        (p) => {
-          if (!done) setReading(point(p));
-        },
-      );
-      if (done) watch.remove();
-    }
-    begin().catch(() => {
-      if (!done) {
-        setGps(false);
-        say("Check precise location and GPS settings.");
-      }
-    });
-    return () => {
-      done = true;
-      watch?.remove();
-      clearInterval(timer);
-      setReading(undefined);
-    };
-  }, [gps, id, round?.finished]);
+    return () => clearInterval(timer);
+  }, [id, round?.finished]);
   function persist(next: Round) {
     rounds.save(next);
   }
@@ -157,7 +127,6 @@ export function Golf({
           action={() =>
             activity(async () => {
               await pause();
-              setGps(false);
               selectTab("GPS & Shots");
               router.dismissTo("/rounds");
             })
@@ -168,6 +137,9 @@ export function Golf({
         </Text>
       </View>
       <Text style={s.caption}>{r.course}</Text>
+      {steps !== undefined && (
+        <Text style={s.caption}>{steps.toLocaleString()} steps{stepError && " · Step tracking unavailable"}</Text>
+      )}
       <RoundSync compact sync={rounds} />
       <Text style={s.title}>
         Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
@@ -214,7 +186,6 @@ export function Golf({
               walk={walk}
               r={r}
               gps={gps}
-              setGps={setGps}
               reading={reading}
               time={time}
               undo={undo}
@@ -285,7 +256,6 @@ export function Golf({
                   onPress: () =>
                     activity(async () => {
                       await pause();
-                      setGps(false);
                       persist({ ...r, finished: true });
                       selectTab("GPS & Shots");
                       router.dismissTo("/rounds");

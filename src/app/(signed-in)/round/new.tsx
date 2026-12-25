@@ -5,6 +5,7 @@ import { Button } from "../../../components/shared/Button";
 import { useGolf } from "../../../GolfProvider";
 import { Text } from "react-native";
 import { useStyles } from "../../../components/shared/styles";
+import { db } from "../../../activity";
 import { Screen } from "../../../Screen";
 export default function NewRound() {
   const { rounds, catalog } = useGolf();
@@ -32,8 +33,9 @@ export default function NewRound() {
           courses={courses}
           course={courses.find((c) => c.id === id) ?? courses[0]}
           select={(c) => select(c.id)}
-          start={(r) => {
+          start={(r, trackSteps) => {
             rounds.save(r);
+            if (trackSteps) db.runSync("INSERT INTO round_steps(id) VALUES(?)", r.id);
             router.replace({ pathname: "/round/[id]", params: { id: r.id } });
           }}
         />

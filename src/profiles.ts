@@ -10,6 +10,7 @@ export function prepareRounds(db: SQLiteDatabase) {
     owner TEXT NOT NULL, id TEXT NOT NULL, remote TEXT NOT NULL,
     state TEXT NOT NULL, PRIMARY KEY(owner,id), UNIQUE(owner,remote)
   )`);
+  db.execSync("CREATE TABLE IF NOT EXISTS round_steps(id TEXT PRIMARY KEY, steps INTEGER NOT NULL DEFAULT 0)");
   // Preserve pre-login rounds as guest data without assigning them to the first login.
   if (
     !db
@@ -54,6 +55,7 @@ export function deleteRound(db: SQLiteDatabase, owner: string, id: string) {
         .changes
     )
       throw Error("Round not found.");
+    db.runSync("DELETE FROM round_steps WHERE id=?", id);
     db.runSync("DELETE FROM walk WHERE id=?", id);
   });
 }

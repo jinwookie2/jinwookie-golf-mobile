@@ -23,6 +23,8 @@ test("upgrade preserves guest rounds and isolates accounts, including route dele
   prepareRounds(db);
   prepareRounds(db);
   saveRound(db, "alice", { id: "2" });
+  db.runSync("INSERT INTO round_steps(id) VALUES(?)", "2");
+  assert.equal(db.getAllSync("SELECT steps FROM round_steps")[0].steps, 0);
   saveRound(db, "bob", { id: "3" });
   assert.throws(() => readRounds(db, ""), /Sign in/);
   assert.throws(() => saveRound(db, "", { id: "4" }), /Sign in/);
@@ -34,6 +36,7 @@ test("upgrade preserves guest rounds and isolates accounts, including route dele
   assert.throws(() => deleteRound(db, "bob", "2"));
   assert.equal(db.getAllSync("SELECT * FROM walk").length, 1);
   deleteRound(db, "alice", "2");
+  assert.equal(db.getAllSync("SELECT * FROM round_steps").length, 0);
   assert.equal(db.getAllSync("SELECT * FROM walk").length, 0);
   sql.close();
 });

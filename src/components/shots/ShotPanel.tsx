@@ -11,7 +11,6 @@ type Props = {
   walk: WalkPoint[];
   r: Round;
   gps: boolean;
-  setGps: (value: boolean) => void;
   reading?: Mark;
   time: number;
   undo?: Mark[];
@@ -25,7 +24,6 @@ export function ShotPanel({
   walk,
   r,
   gps,
-  setGps,
   reading,
   time,
   undo,
@@ -79,19 +77,11 @@ export function ShotPanel({
                 ? quality + "  ·  ±" + Math.ceil(fresh.accuracyMeters) + " m"
                 : gps
                   ? "Finding GPS…"
-                  : "Location off"}
+                  : "Check precise location and GPS settings."}
             </Text>
             {quality === "Weak" && (
               <Text style={s.warn}>Wait for accuracy of 20 m or better.</Text>
             )}
-            <Button
-              primary={!gps}
-              label={gps ? "Stop live GPS" : "Enable GPS"}
-              action={() => {
-                say("");
-                setGps(!gps);
-              }}
-            />
           </View>
           <Text style={s.caption}>
             {last?.club
