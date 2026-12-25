@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@clerk/expo": "^4.18.11",
+    "@expo/vector-icons": "^15.1.1",
     "expo": "~54.0.33",
     "expo-application": "~7.0.8",
     "expo-auth-session": "~7.0.11",

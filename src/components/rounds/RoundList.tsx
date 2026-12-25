@@ -1,10 +1,11 @@
 import React from "react";
-import { View, Text, Alert, Switch } from "react-native";
+import { View, Text, Switch } from "react-native";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import type { Course } from "../../sync/snapshot";
 import { summary, startRound, type Round } from "../../round";
 import { roundSteps } from "../../activity";
+import { confirmDelete } from "./confirmDelete";
 import { date } from "./date";
 
 export function CoursePicker({
@@ -108,22 +109,7 @@ export function RoundList({
               />
               <Button
                 label="Delete"
-                action={() =>
-                  Alert.alert(
-                    "Delete round everywhere?",
-                    r.course +
-                      " will be removed from your account and this phone, including its local walk.",
-                    [
-                      { text: "Keep" },
-                      {
-                        text: "Delete",
-                        onPress: () => {
-                          remove(r.id);
-                        },
-                      },
-                    ],
-                  )
-                }
+                action={() => confirmDelete(r, () => remove(r.id))}
               />
             </View>
           </View>

@@ -14,7 +14,7 @@ import { useTracking } from "./useTracking";
 import { route, record, stop } from "../../activity";
 import type { Round } from "../../round";
 import { walkYards, type Mark } from "../../shots";
-import { date } from "./date";
+import { RoundHeader } from "./RoundHeader";
 import { ShotPanel } from "../shots/ShotPanel";
 import { Scoring } from "../scoring/Scoring";
 import { Scorecard } from "../scoring/Scorecard";
@@ -33,7 +33,7 @@ export function Golf({
   const round = rounds.list.find((r) => r.id === active);
   const s = useStyles();
   const [tab, selectTab] = useState("GPS & Shots");
-  const { gps, reading, steps, stepError } = useTracking(round);
+  const { gps, reading, steps, stepError, enabled, toggleSteps } = useTracking(round);
   const [message, say] = useState("");
   const [undo, setUndo] = useState<Mark[]>();
   const [busy, setBusy] = useState(false);
@@ -120,22 +120,19 @@ export function Golf({
   const walked = walkYards(walk);
   return (
     <>
-      <View style={s.row}>
-        <Button
-          label="My rounds"
-          disabled={busy}
-          action={() =>
-            activity(async () => {
-              await pause();
-              selectTab("GPS & Shots");
-              router.dismissTo("/rounds");
-            })
-          }
-        />
-        <Text style={s.caption}>
-          {r.tee.color.toUpperCase()} · {date(r)}
-        </Text>
-      </View>
+      <RoundHeader
+        round={r}
+        busy={busy}
+        enabled={enabled}
+        toggleSteps={toggleSteps}
+        leave={(remove) =>
+          activity(async () => {
+            await pause();
+            if (remove) rounds.remove(r.id);
+            router.dismissTo("/rounds");
+          })
+        }
+      />
       <Text style={s.caption}>{r.course}</Text>
       {steps !== undefined && (
         <Text style={s.caption}>{steps.toLocaleString()} steps{stepError && " · Step tracking unavailable"}</Text>

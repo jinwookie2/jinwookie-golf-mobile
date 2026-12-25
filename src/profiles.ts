@@ -11,6 +11,10 @@ export function prepareRounds(db: SQLiteDatabase) {
     state TEXT NOT NULL, PRIMARY KEY(owner,id), UNIQUE(owner,remote)
   )`);
   db.execSync("CREATE TABLE IF NOT EXISTS round_steps(id TEXT PRIMARY KEY, steps INTEGER NOT NULL DEFAULT 0)");
+  if (!db.getAllSync<{ name: string }>("PRAGMA table_info(round_steps)")
+    .some((column) => column.name === "enabled")) {
+    db.execSync("ALTER TABLE round_steps ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1");
+  }
   // Preserve pre-login rounds as guest data without assigning them to the first login.
   if (
     !db
@@ -58,4 +62,12 @@ export function deleteRound(db: SQLiteDatabase, owner: string, id: string) {
     db.runSync("DELETE FROM round_steps WHERE id=?", id);
     db.runSync("DELETE FROM walk WHERE id=?", id);
   });
+}
+
+export function setStepTracking(db: SQLiteDatabase, id: string, enabled: boolean) {
+  db.runSync(
+    "INSERT INTO round_steps(id, enabled) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled",
+    id,
+    Number(enabled),
+  );
 }
