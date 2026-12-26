@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import {
   prepareRounds,
+  setStepTracking,
   readRounds,
   saveRound,
   deleteRound,
@@ -25,6 +26,14 @@ test("upgrade preserves guest rounds and isolates accounts, including route dele
   saveRound(db, "alice", { id: "2" });
   db.runSync("INSERT INTO round_steps(id) VALUES(?)", "2");
   assert.equal(db.getAllSync("SELECT steps FROM round_steps")[0].steps, 0);
+  db.runSync("UPDATE round_steps SET steps=42 WHERE id='2'");
+  for (const enabled of [false, true]) {
+    setStepTracking(db, "2", enabled);
+    prepareRounds(db);
+    const row = db.getAllSync("SELECT * FROM round_steps")[0];
+    assert.equal(row.steps, 42);
+    assert.equal(row.enabled, Number(enabled));
+  }
   saveRound(db, "bob", { id: "3" });
   assert.throws(() => readRounds(db, ""), /Sign in/);
   assert.throws(() => saveRound(db, "", { id: "4" }), /Sign in/);

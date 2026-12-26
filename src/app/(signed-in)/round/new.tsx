@@ -5,6 +5,7 @@ import { Button } from "../../../components/shared/Button";
 import { useGolf } from "../../../GolfProvider";
 import { Text } from "react-native";
 import { useStyles } from "../../../components/shared/styles";
+import { setStepTracking } from "../../../profiles";
 import { db } from "../../../activity";
 import { Screen } from "../../../Screen";
 export default function NewRound() {
@@ -35,7 +36,7 @@ export default function NewRound() {
           select={(c) => select(c.id)}
           start={(r, trackSteps) => {
             rounds.save(r);
-            if (trackSteps) db.runSync("INSERT INTO round_steps(id) VALUES(?)", r.id);
+            if (trackSteps) setStepTracking(db, r.id, true);
             router.replace({ pathname: "/round/[id]", params: { id: r.id } });
           }}
         />
