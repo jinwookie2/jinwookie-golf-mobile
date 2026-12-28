@@ -1,26 +1,89 @@
-import { NativeTabs, Label, Icon } from "expo-router/unstable-native-tabs";
-import { useColors } from "../../../components/shared/theme";
-export default function Tabs() {
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { BlurView } from "expo-blur";
+import { Tabs } from "expo-router";
+import { Platform, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { dark, useColors } from "../../../components/shared/theme";
+
+const tabs = [
+  ["index", "Home", "home", "home-outline"],
+  ["rounds", "Rounds", "golf", "golf-outline"],
+  ["account", "Account", "person", "person-outline"],
+] as const;
+
+export default function TabLayout() {
   const colors = useColors();
+  const { bottom } = useSafeAreaInsets();
   return (
-    <NativeTabs
-      tintColor={colors.primary}
-      backgroundColor={colors.card}
-      labelStyle={{ color: colors.muted }}
-      iconColor={colors.muted}
+    <Tabs
+      safeAreaInsets={{ bottom: 0 }}
+      screenOptions={{
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarActiveBackgroundColor: colors.selected + "DC",
+        tabBarItemStyle: {
+          borderRadius: 28,
+          overflow: "hidden",
+          paddingVertical: 3,
+        },
+        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarStyle: {
+          position: "absolute",
+          bottom: bottom + 10,
+          marginHorizontal: 18,
+          height: 70,
+          paddingTop: 6,
+          paddingHorizontal: 6,
+          paddingBottom: 6,
+          borderTopWidth: 0,
+          borderRadius: 35,
+          backgroundColor: "transparent",
+          shadowColor: "#061A10",
+          shadowOpacity: 0.2,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 5 },
+          elevation: 0,
+        },
+        tabBarBackground: () => (
+          <BlurView
+            tint={colors === dark ? "dark" : "light"}
+            intensity={65}
+            experimentalBlurMethod={
+              Platform.OS === "android" && Platform.Version >= 31
+                ? "dimezisBlurView"
+                : "none"
+            }
+            style={{
+              ...StyleSheet.absoluteFillObject,
+              overflow: "hidden",
+              borderRadius: 35,
+              backgroundColor: colors.card + "99",
+              borderWidth: 1,
+              borderColor: colors.border + "AA",
+              borderTopColor: "#FFFFFF99",
+            }}
+          />
+        ),
+      }}
     >
-      <NativeTabs.Trigger name="index">
-        <Icon sf="house" drawable="ic_menu_view" />
-        <Label>Home</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="rounds">
-        <Icon sf="list.bullet" drawable="ic_menu_recent_history" />
-        <Label>Rounds</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="account">
-        <Icon sf="person" drawable="ic_menu_myplaces" />
-        <Label>Account</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      {tabs.map(([name, title, filled, outline]) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title,
+            tabBarIcon: ({ focused, color }) => (
+              <Ionicons
+                name={focused ? filled : outline}
+                size={23}
+                color={color}
+              />
+            ),
+          }}
+        />
+      ))}
+    </Tabs>
   );
 }
