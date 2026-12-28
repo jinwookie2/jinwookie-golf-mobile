@@ -116,12 +116,10 @@ export function Golf({
     h = r.hole,
     marks = r.marks[h] ?? [],
     last = marks.at(-1);
-  function change(n: number, scoring = false) {
+  function change(n: number) {
     const move = () => {
       setUndo(undefined);
       setShowCard(false);
-      if (scoring) selectTab("Scoring");
-      else selectTab("GPS & Shots");
       persist({ ...r, hole: n });
     };
     if (n !== h && last?.club && !r.finished)
@@ -167,7 +165,7 @@ export function Golf({
           <Text style={s.roundLinkText}>← Back to tracking</Text>
         </Pressable>
         <Text accessibilityRole="header" style={s.title}>Scorecard</Text>
-        <Scorecard r={r} choose={(n) => change(n, true)} />
+        <Scorecard r={r} choose={change} />
       </>
     );
   }
