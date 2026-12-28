@@ -1,4 +1,3 @@
-import type { HoleMap } from "../maps/geometry";
 import type { Details, Round, Tee } from "../round";
 
 import type { RoundData, ScoreInput } from "../golf";
@@ -15,12 +14,7 @@ export type Snapshot = {
   course: string;
   tee: Tee;
 };
-export type Course = {
-  id: string;
-  name: string;
-  maps?: HoleMap[];
-  tees: Tee[];
-};
+export type Course = { id: string; name: string; tees: Tee[] };
 export function playedOn(r: Pick<Round, "id" | "playedOn">) {
   if (r.playedOn) return r.playedOn;
   const date = new Date(Number(r.id));
