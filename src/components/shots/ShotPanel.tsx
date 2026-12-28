@@ -1,3 +1,4 @@
+import { HoleGuide } from "./HoleGuide";
 import { ShotHistory } from "./ShotHistory";
 import React from "react";
 import { View, Text } from "react-native";
@@ -60,6 +61,7 @@ export function ShotPanel({
   }
   return (
     <>
+      <HoleGuide r={r} fix={fix} />
       {!r.finished && (
         <>
           <View style={s.hero}>

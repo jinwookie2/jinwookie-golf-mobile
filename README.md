@@ -59,3 +59,14 @@ Deploy the versioned rounds API before testing. A signed-in phone downloads roun
 Each edit is cached in SQLite and sent directly to the round API without a history lookup. Edits during an outstanding request share one follow-up save per round. Unacknowledged saves and deletes retry after 30 seconds and on restart. The history index loads at sign-in, on returning to the app and when you pull down to refresh on the Rounds tab. The first sync includes earlier rounds from the signed-in profile. Guest data stays inaccessible. An unacknowledged save reuses the original UUID.
 
 My rounds asks which copy to keep if both changed. A phone-side delete requires confirmation and is conditional on the last synced version. A newer web edit restores the account copy. A web deletion leaves a choice to upload the phone copy as a new round or remove it locally.
+
+### Offline hole maps
+GPS & Shots renders SVG course diagrams. The map uses fresh GPS fixes within
+1,000 yards of the green that meet the shot tracker's accuracy threshold.
+Otherwise it measures from the estimated tee. Tap a target, pinch or use +/−
+to zoom, drag while zoomed and reset to return to the green center.
+The SQLite catalog caches maps from /api/courses/catalog?maps=1. Overpeck
+ships with a fallback copy of the API seed in src/maps/overpeck.json.
+Map geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+under ODbL 1.0. Tee colors are estimated from county scorecard distances.
+The flag is the green center, not the current cup.
