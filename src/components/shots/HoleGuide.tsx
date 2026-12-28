@@ -34,6 +34,8 @@ const colors: Record<string, string> = {
   red: "#ff6060",
   gold: "#ffd258",
   black: "#151d24",
+  green: "#0cbb64",
+  burgundy: "#971d47",
 };
 export function HoleGuide({ r, fix }: { r: Round; fix?: Mark }) {
   const { catalog } = useGolf();
