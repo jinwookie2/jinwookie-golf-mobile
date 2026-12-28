@@ -70,3 +70,7 @@ ships with a fallback copy of the API seed in src/maps/overpeck.json.
 Map geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 under ODbL 1.0. Tee colors are estimated from county scorecard distances.
 The flag is the green center, not the current cup.
+
+Rockleigh Red/White has maps for Red (1–9) only. White uses standard GPS and scoring.
+The offline fallback src/maps/rockleigh.json is © OpenStreetMap contributors
+(ODbL 1.0). Tee positions are estimated from the county scorecard.

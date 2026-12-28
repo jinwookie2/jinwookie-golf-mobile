@@ -16,6 +16,7 @@ import {
   type XY,
   type HoleMap,
 } from "../../maps/geometry";
+import rockleigh from "../../maps/rockleigh.json";
 import bundled from "../../maps/overpeck.json";
 import { yards, type Mark, type Point } from "../../shots";
 import type { Round } from "../../round";
@@ -23,7 +24,10 @@ import { useGolf } from "../../GolfProvider";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 
-const fallback: HoleMap[] = (bundled as unknown[]).filter(validMap);
+const fallback = new Map<string, HoleMap[]>([
+  ["overpeck", (bundled as unknown[]).filter(validMap)],
+  ["rockleigh-red-white", (rockleigh as unknown[]).filter(validMap)],
+]);
 const height = 370;
 const colors: Record<string, string> = {
   white: "#fff",
@@ -39,7 +43,7 @@ export function HoleGuide({ r, fix }: { r: Round; fix?: Mark }) {
   const id = r.courseId ?? course?.id;
   const map =
     course?.maps?.find((m) => m.number === r.hole) ??
-    (id === "overpeck" ? fallback.find((m) => m.number === r.hole) : undefined);
+    fallback.get(id ?? "")?.find((m) => m.number === r.hole);
   if (!map) return null;
   return (
     <Guide
