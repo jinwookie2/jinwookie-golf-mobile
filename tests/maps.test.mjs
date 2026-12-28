@@ -61,3 +61,14 @@ test("offline catalog drops bad map entries without losing scorecards", async ()
   );
   assert.deepEqual(readCatalog(JSON.stringify(result)).courses[0].maps, maps);
 });
+
+import red from "../src/maps/rockleigh.json" with {type:"json"};
+test("Rockleigh maps cover only Red, with four estimated tees per hole",()=>{
+ assert.deepEqual(red.map(m=>m.number), [1,2,3,4,5,6,7,8,9]);
+ for (const m of red) {
+   assert.ok(validMap(m));
+   assert.equal(Object.keys(m.tees).length,4);
+   assert.ok(Object.values(m.tees).every(t=>!t.verified));
+   assert.deepEqual(m.path.at(-1),m.green);
+ }
+});
