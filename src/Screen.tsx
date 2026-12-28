@@ -1,3 +1,4 @@
+import { useSegments } from "expo-router";
 import React from "react";
 import { ScrollView } from "react-native";
 import { useColors } from "./components/shared/theme";
@@ -12,6 +13,7 @@ export function Screen({
 }>) {
   const colors = useColors();
   const { bottom } = useSafeAreaInsets();
+  const hasTabs = useSegments().some((segment) => segment === "(tabs)");
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: colors.background }}
@@ -22,7 +24,7 @@ export function Screen({
       contentContainerStyle={{
         padding: 18,
         gap: 12,
-        paddingBottom: 48 + bottom,
+        paddingBottom: (hasTabs ? 100 : 48) + bottom,
       }}
     >
       {children}

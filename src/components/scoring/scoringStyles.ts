@@ -1,5 +1,6 @@
 import { themed } from "../shared/theme";
 import { StyleSheet } from "react-native";
+export const holeWidth = 46;
 export const labels = ["Putts", "Chips", "Bunker", "Penalties"];
 export const useStyles = themed((colors) =>
   StyleSheet.create({
@@ -10,6 +11,7 @@ export const useStyles = themed((colors) =>
       borderRadius: 18,
     },
     table: {
+      flexDirection: "row",
       borderRadius: 14,
       overflow: "hidden",
       backgroundColor: colors.secondary,
@@ -41,9 +43,10 @@ export const useStyles = themed((colors) =>
       fontWeight: "800",
       minWidth: 30,
     },
-    cells: { flexDirection: "row", alignItems: "center", minHeight: 44 },
+    cells: { width: holeWidth },
     cell: {
-      flex: 1,
+      height: 34,
+      lineHeight: 34,
       textAlign: "center",
       color: colors.text,
       fontSize: 13,

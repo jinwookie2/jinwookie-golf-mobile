@@ -1,13 +1,15 @@
 import { useColors } from "../shared/theme";
 import React, { useState } from "react";
-import { View, Text, Pressable } from "react-native";
-import { labels, useStyles } from "./scoringStyles";
+import { View, Text, Pressable, ScrollView } from "react-native";
+import { holeWidth, labels, useStyles } from "./scoringStyles";
 import { ScoreButton } from "./ScoreButton";
 import { type Round, counts, summary, relative } from "../../round";
+const summaryWidth = 62;
+
 function code(value?: string) {
   return value === "long" ? "Lg" : (value?.[0].toUpperCase() ?? "—");
 }
-function Cells({
+function Column({
   values,
   accent = false,
 }: {
@@ -17,14 +19,17 @@ function Cells({
   const s = useStyles();
   const colors = useColors();
   return (
-    <View style={s.cells}>
+    <View style={[s.cells, accent && { width: summaryWidth }]}>
       {values.map((v, i) => (
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
           key={i}
           style={[
             s.cell,
-            i === 1 && { flex: 1.4 },
+            i === 0 && { backgroundColor: colors.primary },
             (accent || i === 3) && { color: colors.primary, fontWeight: "800" },
+            i === 0 && { color: colors.onPrimary, fontWeight: "800" },
           ]}
         >
           {v}
@@ -47,7 +52,7 @@ export function Scorecard({
   const holes = r.tee.pars.map((_, i) => i + 1);
   function total(label: string, t: typeof all) {
     return (
-      <Cells
+      <Column
         accent
         values={[
           label,
@@ -77,7 +82,7 @@ export function Scorecard({
           Fairways {all.drive} • GIR {all.green}
         </Text>
         <Text style={s.note}>
-          Tap a hole for details. A dash means untracked.
+          Swipe across the card. Tap a hole for details. A dash means untracked.
         </Text>
         <ScoreButton
           title={
@@ -88,71 +93,83 @@ export function Scorecard({
           press={() => toggle(!stats)}
         />
       </View>
-      {Array.from({ length: Math.ceil(holes.length / 9) }, (_, i) => {
-        const nine = holes.slice(i * 9, i * 9 + 9);
-        return (
-          <View key={i} style={s.table}>
-            <Cells
-              accent
-              values={[
-                "Hole",
-                "Yd",
-                "Par",
-                "Scr",
-                "+/-",
-                ...(stats ? ["Ch", "Bk", "Pen"] : ["Putt", "FW", "GIR"]),
-              ]}
-            />
-            {nine.map((h) => {
-              const d = r.details?.[h],
-                score = r.scores[h],
-                par = r.tee.pars[h - 1];
-              return (
-                <Pressable
-                  key={h}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    "Hole " +
-                    h +
-                    ", par " +
-                    par +
-                    ", score " +
-                    (score ?? "unscored")
-                  }
-                  onPress={() => choose(h)}
-                  style={{
-                    backgroundColor:
-                      h === r.hole
-                        ? colors.selected
-                        : h % 2
-                          ? colors.card
-                          : colors.stripe,
-                  }}
-                >
-                  <Cells
-                    values={[
-                      h,
-                      r.tee.yards[h - 1],
-                      par,
-                      score ?? "—",
-                      score ? relative(score - par) : "—",
-                      ...(stats
-                        ? counts.slice(1).map((k) => d?.[k] ?? "—")
-                        : [
-                            d?.putts ?? "—",
-                            par <= 3 ? "·" : code(d?.drive),
-                            code(d?.green),
-                          ]),
-                    ]}
-                  />
-                </Pressable>
-              );
-            })}
-            {total(i ? "In" : "Out", summary(r, nine))}
-          </View>
-        );
-      })}
-      {total("All", all)}
+      <View style={s.table}>
+        <Column
+          accent
+          values={[
+            "Hole",
+            "Yards",
+            "Par",
+            "Score",
+            "+/−",
+            ...(stats ? ["Chips", "Bunker", "Pen."] : ["Putts", "FW", "GIR"]),
+          ]}
+        />
+        <ScrollView
+          horizontal
+          directionalLockEnabled
+          contentOffset={{
+            x: Math.max(0, r.hole - 2) * holeWidth + (r.hole > 9 ? summaryWidth : 0),
+            y: 0,
+          }}
+        >
+          {Array.from({ length: Math.ceil(holes.length / 9) }, (_, i) => {
+            const nine = holes.slice(i * 9, i * 9 + 9);
+            return (
+              <React.Fragment key={i}>
+                {nine.map((h) => {
+                  const d = r.details?.[h],
+                    score = r.scores[h],
+                    par = r.tee.pars[h - 1];
+                  return (
+                    <Pressable
+                      key={h}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: h === r.hole }}
+                      accessibilityLabel={
+                        "Hole " +
+                        h +
+                        ", par " +
+                        par +
+                        ", score " +
+                        (score ?? "unscored")
+                      }
+                      onPress={() => choose(h)}
+                      style={{
+                        backgroundColor:
+                          h === r.hole
+                            ? colors.selected
+                            : h % 2
+                              ? colors.card
+                              : colors.stripe,
+                      }}
+                    >
+                      <Column
+                        values={[
+                          h,
+                          r.tee.yards[h - 1],
+                          par,
+                          score ?? "—",
+                          score ? relative(score - par) : "—",
+                          ...(stats
+                            ? counts.slice(1).map((k) => d?.[k] ?? "—")
+                            : [
+                                d?.putts ?? "—",
+                                par <= 3 ? "·" : code(d?.drive),
+                                code(d?.green),
+                              ]),
+                        ]}
+                      />
+                    </Pressable>
+                  );
+                })}
+                {total(i ? "In" : "Out", summary(r, nine))}
+              </React.Fragment>
+            );
+          })}
+          {total("Total", all)}
+        </ScrollView>
+      </View>
       <Text style={s.note}>
         {stats
           ? "Ch = chips · Bk = greenside bunker shots · Pen = penalties"
