@@ -1,8 +1,8 @@
 import { useColors } from "../shared/theme";
 import React, { useState } from "react";
-import { View, Text, Pressable, ScrollView } from "react-native";
+import { View, Text, Pressable, ScrollView, Switch } from "react-native";
 import { holeWidth, labels, useStyles } from "./scoringStyles";
-import { ScoreButton } from "./ScoreButton";
+
 import { type Round, counts, summary, relative } from "../../round";
 const summaryWidth = 62;
 
@@ -47,7 +47,7 @@ export function Scorecard({
 }) {
   const s = useStyles();
   const colors = useColors();
-  const [stats, toggle] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const all = summary(r);
   const holes = r.tee.pars.map((_, i) => i + 1);
   function total(label: string, t: typeof all) {
@@ -60,13 +60,13 @@ export function Scorecard({
           t.par,
           t.strokes || "—",
           t.delta,
-          ...(stats
-            ? counts.slice(1).map((k) => t.stat(k).total ?? "—")
-            : [
-                t.stat("putts").total ?? "—",
+          ...(expanded
+            ? [
                 t.drive.split("/")[0],
                 t.green.split("/")[0],
-              ]),
+                ...counts.map((k) => t.stat(k).total ?? "—"),
+              ]
+            : []),
         ]}
       />
     );
@@ -84,14 +84,16 @@ export function Scorecard({
         <Text style={s.note}>
           Swipe across the card. Tap a hole for details. A dash means untracked.
         </Text>
-        <ScoreButton
-          title={
-            stats
-              ? "Show putts, fairways & greens"
-              : "Show chips, bunker & penalties"
-          }
-          press={() => toggle(!stats)}
-        />
+        <View style={s.row}>
+          <Text style={s.label}>Extra stats</Text>
+          <Switch
+            accessibilityLabel="Extra stats"
+            value={expanded}
+            onValueChange={setExpanded}
+            trackColor={{ true: colors.primary }}
+            thumbColor={expanded ? colors.onPrimary : undefined}
+          />
+        </View>
       </View>
       <View style={s.table}>
         <Column
@@ -102,14 +104,16 @@ export function Scorecard({
             "Par",
             "Score",
             "+/−",
-            ...(stats ? ["Chips", "Bunker", "Pen."] : ["Putts", "FW", "GIR"]),
+            ...(expanded ? ["Drive", "GIR", ...labels] : []),
           ]}
         />
         <ScrollView
           horizontal
           directionalLockEnabled
           contentOffset={{
-            x: Math.max(0, r.hole - 2) * holeWidth + (r.hole > 9 ? summaryWidth : 0),
+            x:
+              Math.max(0, r.hole - 2) * holeWidth +
+              (r.hole > 9 ? summaryWidth : 0),
             y: 0,
           }}
         >
@@ -151,13 +155,13 @@ export function Scorecard({
                           par,
                           score ?? "—",
                           score ? relative(score - par) : "—",
-                          ...(stats
-                            ? counts.slice(1).map((k) => d?.[k] ?? "—")
-                            : [
-                                d?.putts ?? "—",
+                          ...(expanded
+                            ? [
                                 par <= 3 ? "·" : code(d?.drive),
                                 code(d?.green),
-                              ]),
+                                ...counts.map((k) => d?.[k] ?? "—"),
+                              ]
+                            : []),
                         ]}
                       />
                     </Pressable>
@@ -170,19 +174,21 @@ export function Scorecard({
           {total("Total", all)}
         </ScrollView>
       </View>
-      <Text style={s.note}>
-        {stats
-          ? "Ch = chips · Bk = greenside bunker shots · Pen = penalties"
-          : "H hit · L left · R right · S short · Lg long · M miss"}
-      </Text>
-      <View style={s.panel}>
-        {counts.map((k, i) => (
-          <Text key={k} style={s.text}>
-            {labels[i]} {all.stat(k).total ?? "—"} · {all.stat(k).tracked} holes
-            tracked
+      {expanded && (
+        <>
+          <Text style={s.note}>
+            H hit · L left · R right · S short · Lg long · M miss
           </Text>
-        ))}
-      </View>
+          <View style={s.panel}>
+            {counts.map((k, i) => (
+              <Text key={k} style={s.text}>
+                {labels[i]} {all.stat(k).total ?? "—"} · {all.stat(k).tracked}{" "}
+                holes tracked
+              </Text>
+            ))}
+          </View>
+        </>
+      )}
     </>
   );
 }
