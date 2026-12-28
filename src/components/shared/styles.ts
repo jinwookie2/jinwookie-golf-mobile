@@ -2,6 +2,18 @@ import { themed } from "./theme";
 import { StyleSheet } from "react-native";
 export const useStyles = themed((colors) =>
   StyleSheet.create({
+    roundLink: {
+      minHeight: 44,
+      justifyContent: "center",
+      alignSelf: "flex-start",
+      gap: 4,
+    },
+    roundLinkText: {
+      color: colors.primary,
+      fontSize: 16,
+      fontWeight: "700",
+      textDecorationLine: "underline",
+    },
     tabs: {
       flexDirection: "row",
       borderRadius: 16,

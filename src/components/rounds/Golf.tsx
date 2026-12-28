@@ -4,6 +4,7 @@ import {
   View,
   Text,
   AppState,
+  BackHandler,
   Alert,
   ScrollView,
 } from "react-native";
@@ -20,8 +21,10 @@ import { Scoring } from "../scoring/Scoring";
 import { Scorecard } from "../scoring/Scorecard";
 import { Trail } from "../walking/Trail";
 
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useGolf } from "../../GolfProvider";
+const trackingTabs = ["GPS & Shots", "Scoring"] as const;
+
 export function Golf({
   scroll,
 }: {
@@ -32,7 +35,18 @@ export function Golf({
   const { clubs } = sync;
   const round = rounds.list.find((r) => r.id === active);
   const s = useStyles();
-  const [tab, selectTab] = useState("GPS & Shots");
+  const [tab, selectTab] = useState<(typeof trackingTabs)[number]>("GPS & Shots");
+  const [showCard, setShowCard] = useState(false);
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!showCard) return;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        setShowCard(false);
+        return true;
+      });
+      return () => back.remove();
+    }, [showCard]),
+  );
   const { gps, reading, steps, stepError, enabled, toggleSteps } = useTracking(round);
   const [message, say] = useState("");
   const [undo, setUndo] = useState<Mark[]>();
@@ -47,7 +61,7 @@ export function Golf({
   }, [round?.finished, walking]);
   useEffect(() => {
     scroll.current?.scrollTo({ y: 0, animated: false });
-  }, [scroll, id, round?.hole, tab]);
+  }, [scroll, id, round?.hole, tab, showCard]);
   useEffect(() => {
     if (!id) return;
     const refresh = () => {
@@ -105,6 +119,7 @@ export function Golf({
   function change(n: number, scoring = false) {
     const move = () => {
       setUndo(undefined);
+      setShowCard(false);
       if (scoring) selectTab("Scoring");
       else selectTab("GPS & Shots");
       persist({ ...r, hole: n });
@@ -118,7 +133,7 @@ export function Golf({
     else move();
   }
   const walked = walkYards(walk);
-  return (
+  const header = (
     <>
       <RoundHeader
         round={r}
@@ -138,11 +153,40 @@ export function Golf({
         <Text style={s.caption}>{steps.toLocaleString()} steps{stepError && " · Step tracking unavailable"}</Text>
       )}
       <RoundSync compact sync={rounds} />
-      <Text style={s.title}>
-        Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
-      </Text>
+    </>
+  );
+  if (showCard) {
+    return (
+      <>
+        {header}
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => setShowCard(false)}
+          style={s.roundLink}
+        >
+          <Text style={s.roundLinkText}>← Back to tracking</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={s.title}>Scorecard</Text>
+        <Scorecard r={r} choose={(n) => change(n, true)} />
+      </>
+    );
+  }
+  return (
+    <>
+      {header}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={`View scorecard, hole ${h}, par ${r.tee.pars[h - 1]}, ${r.tee.yards[h - 1]} yards`}
+        onPress={() => setShowCard(true)}
+        style={s.roundLink}
+      >
+        <Text style={s.title}>
+          Hole {h} · Par {r.tee.pars[h - 1]} · {r.tee.yards[h - 1]} yd
+        </Text>
+        <Text style={s.roundLinkText}>Scorecard</Text>
+      </Pressable>
       <View style={s.tabs}>
-        {["GPS & Shots", "Scoring", "Scorecard"].map((t) => (
+        {trackingTabs.map((t) => (
           <Pressable
             key={t}
             accessibilityRole="tab"
@@ -172,45 +216,39 @@ export function Golf({
           <Text style={s.caption}>• Holes with tracked shots</Text>
         </View>
       )}
-      {tab === "Scorecard" ? (
-        <Scorecard r={r} choose={(n) => change(n, true)} />
+      {tab === "Scoring" ? (
+        <Scoring r={r} save={persist} />
       ) : (
-        <>
-          {tab === "Scoring" ? (
-            <Scoring r={r} save={persist} />
-          ) : (
-            <ShotPanel
-              walk={walk}
-              r={r}
-              gps={gps}
-              reading={reading}
-              time={time}
-              undo={undo}
-              setUndo={setUndo}
-              say={say}
-              clubs={clubs}
-              manage={manage}
-              persist={persist}
-            />
-          )}
-          <View style={s.row}>
-            <Button
-              label="Previous"
-              action={() => change(h - 1)}
-              disabled={h === 1}
-            />
-            <Button
-              label="Next hole"
-              action={() => change(h + 1)}
-              disabled={h === r.tee.pars.length}
-            />
-          </View>
-          <Text style={s.caption}>
-            {Object.keys(r.scores).length} scored ·{" "}
-            {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
-          </Text>
-        </>
+        <ShotPanel
+          walk={walk}
+          r={r}
+          gps={gps}
+          reading={reading}
+          time={time}
+          undo={undo}
+          setUndo={setUndo}
+          say={say}
+          clubs={clubs}
+          manage={manage}
+          persist={persist}
+        />
       )}
+      <View style={s.row}>
+        <Button
+          label="Previous"
+          action={() => change(h - 1)}
+          disabled={h === 1}
+        />
+        <Button
+          label="Next hole"
+          action={() => change(h + 1)}
+          disabled={h === r.tee.pars.length}
+        />
+      </View>
+      <Text style={s.caption}>
+        {Object.keys(r.scores).length} scored ·{" "}
+        {Object.values(r.scores).reduce((a, b) => a + b, 0)} strokes
+      </Text>
       <View style={s.hero}>
         <Text style={s.kicker}>GPS ROUTE</Text>
         {!!walk.length && <Trail points={walk} />}
