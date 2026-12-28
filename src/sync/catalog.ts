@@ -1,8 +1,10 @@
+import { validMap } from "../maps/geometry.ts";
 import { catalogPath } from "../golf.ts";
 import type { Course } from "./snapshot";
 
 export type Catalog = { at: number; courses: Course[] };
-const endpoint = "https://jinwookie-golf-api.vercel.app" + catalogPath;
+const endpoint =
+  "https://jinwookie-golf-api.vercel.app" + catalogPath + "?maps=1";
 
 function validHoles(values: unknown) {
   return (
@@ -26,6 +28,11 @@ function validCourses(value: unknown): value is Course[] {
       !course.tees.length
     )
       return false;
+    if (course.maps !== undefined) {
+      if (Array.isArray(course.maps))
+        course.maps = course.maps.filter(validMap);
+      else delete course.maps;
+    }
     ids.add(course.id);
     const colors = new Set<string>();
     for (const tee of course.tees) {
