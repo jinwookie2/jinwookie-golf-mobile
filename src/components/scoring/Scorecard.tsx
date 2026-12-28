@@ -1,19 +1,35 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useColors } from "../shared/theme";
 import React, { useState } from "react";
 import { View, Text, Pressable, ScrollView, Switch } from "react-native";
 import { holeWidth, labels, useStyles } from "./scoringStyles";
 
-import { type Round, counts, summary, relative } from "../../round";
+import { type Details, type Round, counts, summary, relative } from "../../round";
 const summaryWidth = 62;
 
-function code(value?: string) {
-  return value === "long" ? "Lg" : (value?.[0].toUpperCase() ?? "—");
+const outcomeIcons = {
+  hit: "checkmark",
+  left: "arrow-back",
+  right: "arrow-forward",
+  short: "arrow-down",
+  long: "arrow-up",
+  miss: "close",
+} as const;
+
+function OutcomeIcon({ value }: { value: Details["drive"] }) {
+  const colors = useColors();
+  return value ? (
+    <Ionicons name={outcomeIcons[value]} size={20} color={colors.text} />
+  ) : (
+    <>—</>
+  );
 }
+
 function Column({
   values,
   accent = false,
 }: {
-  values: (string | number)[];
+  values: React.ReactNode[];
   accent?: boolean;
 }) {
   const s = useStyles();
@@ -131,12 +147,10 @@ export function Scorecard({
                       accessibilityRole="button"
                       accessibilityState={{ selected: h === r.hole }}
                       accessibilityLabel={
-                        "Hole " +
-                        h +
-                        ", par " +
-                        par +
-                        ", score " +
-                        (score ?? "unscored")
+                        `Hole ${h}, par ${par}, score ${score ?? "unscored"}` +
+                        (expanded
+                          ? `, fairway ${par <= 3 ? "not applicable" : d?.drive ?? "untracked"}, green in regulation ${d?.green ?? "untracked"}`
+                          : "")
                       }
                       onPress={() => choose(h)}
                       style={{
@@ -157,8 +171,8 @@ export function Scorecard({
                           score ? relative(score - par) : "—",
                           ...(expanded
                             ? [
-                                par <= 3 ? "·" : code(d?.drive),
-                                code(d?.green),
+                                <OutcomeIcon value={par <= 3 ? undefined : d?.drive} />,
+                                <OutcomeIcon value={d?.green} />,
                                 ...counts.map((k) => d?.[k] ?? "—"),
                               ]
                             : []),
@@ -175,19 +189,14 @@ export function Scorecard({
         </ScrollView>
       </View>
       {expanded && (
-        <>
-          <Text style={s.note}>
-            H hit · L left · R right · S short · Lg long · M miss
-          </Text>
-          <View style={s.panel}>
-            {counts.map((k, i) => (
-              <Text key={k} style={s.text}>
-                {labels[i]} {all.stat(k).total ?? "—"} · {all.stat(k).tracked}{" "}
-                holes tracked
-              </Text>
-            ))}
-          </View>
-        </>
+        <View style={s.panel}>
+          {counts.map((k, i) => (
+            <Text key={k} style={s.text}>
+              {labels[i]} {all.stat(k).total ?? "—"} · {all.stat(k).tracked}{" "}
+              holes tracked
+            </Text>
+          ))}
+        </View>
       )}
     </>
   );
