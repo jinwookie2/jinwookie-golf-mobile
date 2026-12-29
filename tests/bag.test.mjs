@@ -1,30 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { readBag, saveBag, parseClub } from "../src/bag.ts";
+import { parseClub, starterBag } from "../src/bag.ts";
 
-test("bag order, IDs and empty bags persist separately per account", () => {
-  const sql = new DatabaseSync(":memory:");
-  const db = {
-    execSync: (s) => sql.exec(s),
-    getFirstSync: (s, ...p) => sql.prepare(s).get(...p),
-    runSync: (s, ...p) => sql.prepare(s).run(...p),
-  };
-  const load = (owner) => readBag(db, owner, () => crypto.randomUUID());
-  assert.throws(() => load(""), /Sign in/);
-  assert.throws(() => saveBag(db, "", []), /Sign in/);
-  const initial = load("a");
-  assert.deepEqual(load("a"), initial);
-  const other = load("b");
-  const edited = parseClub(initial, initial[0].id, " Driver ", "250", "10.5");
-  const next = [initial[2], edited];
-  saveBag(db, "a", next);
-  assert.deepEqual(load("a"), next);
-  saveBag(db, "a", []);
-  assert.deepEqual(load("a"), []);
-  assert.deepEqual(load("b"), other);
-  sql.close();
+test("starter clubs have distinct IDs", () => {
+  const clubs = starterBag(() => crypto.randomUUID());
+  assert.equal(clubs[0].name, "DR");
+  assert.equal(new Set(clubs.map(c => c.id)).size, clubs.length);
 });
+
 test("club validation follows web bag limits", () => {
   const club = parseClub([], "1", " 5W ", "", "");
   assert.deepEqual(club, { id: "1", name: "5W", carry: null, loft: null });
@@ -41,31 +24,7 @@ test("club validation follows web bag limits", () => {
     assert.throws(() => parseClub([club], "2", ...args));
 });
 
-import { baseline, remember, reconcile } from "../src/bag.ts";
 import { bagRequest } from "../src/bagSync.ts";
-test("first sync, offline changes, conflict, lost acknowledgement and per-owner baselines", () => {
-  const sql = new DatabaseSync(":memory:");
-  const db = {
-    execSync: (s) => sql.exec(s),
-    getFirstSync: (s, ...p) => sql.prepare(s).get(...p),
-    runSync: (s, ...p) => sql.prepare(s).run(...p),
-  };
-  const starter = readBag(db, "a", () => crypto.randomUUID());
-  const phone = [starter[0]],
-    web = [starter[1]];
-  assert.equal(reconcile(starter, undefined, []), "download");
-  assert.equal(reconcile(phone, undefined, null), "upload");
-  assert.equal(reconcile(phone, undefined, web), "conflict");
-  remember(db, "a", starter);
-  assert.equal(baseline(db, "b"), undefined);
-  assert.equal(reconcile(phone, baseline(db, "a"), starter), "upload");
-  assert.equal(reconcile(starter, baseline(db, "a"), web), "download");
-  assert.equal(reconcile(phone, starter, web), "conflict");
-  assert.equal(reconcile(phone, starter, phone), "matched");
-  assert.equal(reconcile([], starter, starter), "upload");
-  assert.equal(reconcile(phone, web, web), "upload");
-  sql.close();
-});
 test("authenticated writes include snapshot and fail closed on network or server errors", async (t) => {
   const options = [];
   const signal = new AbortController().signal;

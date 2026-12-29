@@ -15,11 +15,6 @@ CREATE TABLE IF NOT EXISTS walk(id TEXT, segment INTEGER, at INTEGER, lat REAL, 
 CREATE TABLE IF NOT EXISTS session(id TEXT, since INTEGER);
 `);
 prepareRounds(db);
-export function roundSteps(id: string) {
-  return db.getFirstSync<{ steps: number }>(
-    "SELECT steps FROM round_steps WHERE id=?", id,
-  )?.steps;
-}
 export function point(p: Location.LocationObject): Mark {
   return {
     lat: p.coords.latitude,

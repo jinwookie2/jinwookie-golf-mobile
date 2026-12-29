@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fetchCatalog, readCatalog } from "../src/sync/catalog.ts";
+import { fetchCatalog } from "../src/sync/catalog.ts";
 
 const tee = {
   color: "white",
@@ -10,26 +10,23 @@ const tee = {
 const courses = [{ id: "new-course", name: "New Course", tees: [tee] }];
 const signal = new AbortController().signal;
 
-test("one request supplies playable tees and round-trips through the offline cache", async () => {
+test("each new round requests fresh playable tees", async () => {
   let requests = 0;
-  const result = await fetchCatalog(signal, async (url, options) => {
+  const request = async (url, options) => {
     requests++;
     assert.equal(new URL(url).pathname, "/api/courses/catalog");
     assert.equal(options.signal, signal);
-    return Response.json(courses);
-  });
-  assert.equal(requests, 1);
-  assert.deepEqual(result.courses, courses);
-  assert.deepEqual(readCatalog(JSON.stringify(result)), result);
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.headers["Cache-Control"], "no-cache, no-store");
+    return Response.json(requests === 1 ? courses : updated);
+  };
+  const updated = [{ ...courses[0], name: "Renamed Course" }];
+  assert.deepEqual(await fetchCatalog(signal, request), courses);
+  assert.deepEqual(await fetchCatalog(signal, request), updated);
+  assert.equal(requests, 2);
 });
 
-test("cold starts and corrupt caches have no invented courses", () => {
-  for (const value of [undefined, "{", "null", '{"at":5,"courses":[]}']) {
-    assert.deepEqual(readCatalog(value), { at: 0, courses: [] });
-  }
-});
-
-test("reject failed, empty, duplicate and incomplete responses before writing cache", async () => {
+test("reject failed, empty, duplicate and incomplete responses", async () => {
   for (const value of [
     [],
     [...courses, ...courses],

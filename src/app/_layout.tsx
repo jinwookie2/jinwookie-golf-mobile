@@ -1,3 +1,4 @@
+import { useNetworkState } from "expo-network";
 import React, { useEffect } from "react";
 import { View, Pressable, Text, StatusBar } from "react-native";
 import { dark, light, Theme, useColors } from "../components/shared/theme";
@@ -36,6 +37,7 @@ export default function RootLayout() {
 function Shell({ toggle }: { toggle: () => void }) {
   const colors = useColors();
   const s = useStyles();
+  const network = useNetworkState();
   const day = colors === light;
   const { isLoaded, isSignedIn, userId } = useAuth();
   useEffect(() => {
@@ -81,7 +83,15 @@ function Shell({ toggle }: { toggle: () => void }) {
           </Pressable>
         </View>
 
-        {isLoaded && <Routes signedIn={!!isSignedIn && !!userId} />}
+        {network.isConnected && network.isInternetReachable ? (
+          isLoaded && <Routes signedIn={!!isSignedIn && !!userId} />
+        ) : (
+          <Text style={s.warn}>
+            {network.isConnected === undefined
+              ? "Checking connection…"
+              : "Connect to the internet to use Jinwookie Golf."}
+          </Text>
+        )}
       </SafeAreaView>
     </SafeAreaProvider>
   );

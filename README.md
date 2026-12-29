@@ -1,18 +1,21 @@
 # Jinwookie Golf for Android
 
-An Expo field test for arm64 Android phones. Choose Overpeck or Rockleigh and tap a tee to start. Scorecards are snapshots of the public golf API. Sign-in is required to track rounds. Sign in with your web account email and a one-time code or create an account with an email and password. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in My rounds. Signed-in rounds sync to the account shared with the website. Earlier rounds without an account remain on the device and are inaccessible in the app. My Bag saves clubs per account on this phone. Edit names, carry and loft or reorder the shot buttons before or during a round. Changes leave previous shots intact. Bags sync with the web account using the Clerk session and /api/bag. Deploy API PR #12 first. Offline edits persist locally and retry after 30 seconds, on foreground, or on reopening My Bag. If both copies change, choose which version to keep in My Bag. An untouched starter bag yields to an existing web bag, including an intentionally empty one.
+An Expo field test for arm64 Android phones. An internet connection is required throughout the app. Sign in with your web account email and a one-time code or create an account with an email and password. Clerk verifies new email addresses. Sessions use Expo SecureStore. Sign out in Account.
+
+My Bag uses the same clubs as your web account. Edit names, carry and loft or reorder the shot buttons before or during a round. Changes leave previous shots intact. A starter set is created only when the account has no bag.
+
 
 The default public Clerk key points to the same development instance as the website. For another instance, configure EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY and enable the Native API, email codes and password registration. Never put a Clerk secret in the app.
 
 ## Test a round
 
-1. Live GPS starts automatically in an active round. Grant precise location outdoors. Step tracking defaults on for each new round and saves totals locally. Background steps may be missed. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
+1. Live GPS starts automatically in an active round. Grant precise location outdoors. Wait for 20 m accuracy or better. Tap a club at the ball and walk to the next position. Tap the next club or Finish shot. Cancel shot preserves the previous endpoint.
 2. Choose Record walk to save a local GPS point about every 15 seconds, even while stationary. On Android, allow notifications. Lock the screen and walk for five minutes, then check the route and GPS point count. Weak fixes over 20 m are skipped. Background scheduling can delay updates. Live shot distance uses a separate, faster GPS feed.
-3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Delete queues removal from the account and removes the local round and associated activity.
+3. Stop walk, leave the round, or finish it to stop recording. Verify that the Android notification disappears. Review completed rounds in My rounds. Deleting a round removes its local activity after the account confirms deletion.
 
 The walk uses an Android location foreground service initiated while the app is visible. It does not request always-on location. Battery restrictions, killing the app, or rebooting may interrupt capture. GPS route mileage is approximate and includes cart travel. Route behavior requires testing on the target phone.
 
-Round data is cached in app-private SQLite. Only scores, round metadata and shot positions sync. Walking routes remain on the device. Uninstalling clears local activity and any edits that have not synced.
+Scores, round metadata and shot positions are saved to your account. Walking routes stay on the device and are removed on uninstall.
 
 ## Build and install
 
@@ -52,10 +55,10 @@ Enable Google for sign-in and signup in the same Clerk instance as the web app. 
 The sun or moon in the header switches between the web palettes. The selection is stored on this device and defaults to dark.
 
 
-### Round sync
+### Account data
 
-Deploy the versioned rounds API before testing. A signed-in phone downloads rounds through the shared paginated history endpoint, including the original course ID and tee. The app downloads playable tees from GET /api/courses/catalog after sign-in. First use requires a connection. The SQLite cache refreshes daily and stays available offline. A new phone resumes at the active shot or first unscored hole. This phone remembers the last hole viewed.
+Opening New round fetches playable tees directly from GET /api/courses/catalog each time. A round starts only after the server confirms creation. Round history loads at sign-in, on returning to the app and when you pull down on the Rounds tab.
 
-Each edit is cached in SQLite and sent directly to the round API without a history lookup. Edits during an outstanding request share one follow-up save per round. Unacknowledged saves and deletes retry after 30 seconds and on restart. The history index loads at sign-in, on returning to the app and when you pull down to refresh on the Rounds tab. The first sync includes earlier rounds from the signed-in profile. Guest data stays inaccessible. An unacknowledged save reuses the original UUID.
+Each round or bag change requires server confirmation. If a request fails or another device changed the same data, reload the account and check the latest values before making further edits. The app does not queue changes for later upload.
 
-My rounds asks which copy to keep if both changed. A phone-side delete requires confirmation and is conditional on the last synced version. A newer web edit restores the account copy. A web deletion leaves a choice to upload the phone copy as a new round or remove it locally.
+Before upgrading, sync any pending edits with the previous app version. This version only displays account data and leaves older unsent edits on the device.
