@@ -1,7 +1,6 @@
 import { catalogPath } from "../golf.ts";
 import type { Course } from "./snapshot";
 
-export type Catalog = { at: number; courses: Course[] };
 const endpoint = "https://jinwookie-golf-api.vercel.app" + catalogPath;
 
 function validHoles(values: unknown) {
@@ -43,26 +42,17 @@ function validCourses(value: unknown): value is Course[] {
   return true;
 }
 
-export function readCatalog(value?: string): Catalog {
-  if (value) {
-    try {
-      const cached = JSON.parse(value);
-      if (Number.isFinite(cached?.at) && validCourses(cached.courses))
-        return cached;
-    } catch {
-      // Treat unreadable preferences as a first launch.
-    }
-  }
-  return { at: 0, courses: [] };
-}
-
 export async function fetchCatalog(
   signal: AbortSignal,
   request = fetch,
-): Promise<Catalog> {
-  const response = await request(endpoint, { signal });
+): Promise<Course[]> {
+  const response = await request(endpoint, {
+    signal,
+    cache: "no-store",
+    headers: { "Cache-Control": "no-cache, no-store" },
+  });
   if (!response.ok) throw Error("Catalog unavailable");
   const courses = await response.json();
   if (!validCourses(courses)) throw Error("Incomplete course catalog");
-  return { at: Date.now(), courses };
+  return courses;
 }

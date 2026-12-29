@@ -10,8 +10,10 @@ export async function bagRequest(
   if (!token || signal.aborted) throw Error("Session unavailable");
   const { bag } = golfClient((path, { method, body }) =>
     fetch("https://jinwookie-golf-api.vercel.app" + path, {
+      cache: "no-store",
       method,
       headers: {
+        "Cache-Control": "no-cache, no-store",
         Authorization: "Bearer " + token,
         "X-Golf-Account": owner,
         "Content-Type": "application/json",

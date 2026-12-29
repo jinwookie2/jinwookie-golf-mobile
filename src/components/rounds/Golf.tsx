@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
-import { RoundSync } from "./RoundSync";
 import { useTracking } from "./useTracking";
 import { route, record, stop } from "../../activity";
 import type { Round } from "../../round";
@@ -47,7 +46,7 @@ export function Golf({
       return () => back.remove();
     }, [showCard]),
   );
-  const { gps, reading, steps, stepError, enabled, toggleSteps } = useTracking(round);
+  const { gps, reading } = useTracking(round);
   const [message, say] = useState("");
   const [undo, setUndo] = useState<Mark[]>();
   const [busy, setBusy] = useState(false);
@@ -108,7 +107,7 @@ export function Golf({
   if (!round) return <Redirect href="/rounds" />;
   const manage = (
     <Button
-      label={sync.status === "conflict" ? "My Bag · Choose version" : "My Bag"}
+      label="My Bag"
       action={() => router.push("/bag")}
     />
   );
@@ -136,21 +135,15 @@ export function Golf({
       <RoundHeader
         round={r}
         busy={busy}
-        enabled={enabled}
-        toggleSteps={toggleSteps}
         leave={(remove) =>
           activity(async () => {
             await pause();
-            if (remove) rounds.remove(r.id);
+            if (remove && !(await rounds.remove(r.id))) return;
             router.dismissTo("/rounds");
           })
         }
       />
       <Text style={s.caption}>{r.course}</Text>
-      {steps !== undefined && (
-        <Text style={s.caption}>{steps.toLocaleString()} steps{stepError && " · Step tracking unavailable"}</Text>
-      )}
-      <RoundSync compact sync={rounds} />
     </>
   );
   if (showCard) {
@@ -289,7 +282,7 @@ export function Golf({
                   onPress: () =>
                     activity(async () => {
                       await pause();
-                      persist({ ...r, finished: true });
+                      if (!(await rounds.save({ ...r, finished: true }))) return;
                       selectTab("GPS & Shots");
                       router.dismissTo("/rounds");
                     }),

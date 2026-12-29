@@ -5,7 +5,7 @@ import { Screen } from "../../../Screen";
 import { Button } from "../../../components/shared/Button";
 import { useStyles } from "../../../components/shared/styles";
 export default function Home() {
-  const { rounds, sync } = useGolf();
+  const { rounds } = useGolf();
   const active = rounds.list.find((r) => !r.finished);
   const s = useStyles();
   return (
@@ -26,9 +26,7 @@ export default function Home() {
         action={() => router.push("/round/new")}
       />
       <Button
-        label={
-          sync.status === "conflict" ? "My Bag · Choose version" : "My Bag"
-        }
+        label="My Bag"
         action={() => router.push("/bag")}
       />
     </Screen>

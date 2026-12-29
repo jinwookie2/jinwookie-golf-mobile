@@ -1,91 +1,50 @@
-import { scheduler } from "./scheduler";
 import { useAuth } from "@clerk/expo";
 import { randomUUID } from "expo-crypto";
-import { useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
 import { db } from "../activity";
-import { deleteRound, readRounds, saveRound } from "../profiles";
+import { newRoundId } from "../golf";
+import { activityIds, deleteActivity } from "../profiles";
 import type { Round } from "../round";
 import { client } from "./client";
-import {
-  pendingIds,
-  resolve,
-  syncRounds,
-  type Conflict,
-  type Result,
-} from "./rounds";
-
-const initial: Result = { offline: false, conflicts: [], restored: false };
+import { history, saveEntry, sortedRounds, type Entry } from "./rounds";
+import { playedOn } from "./snapshot";
+import { useOnlineData } from "./useOnlineData";
 
 export function useRounds(owner: string) {
   const { getToken } = useAuth();
-  const token = useRef(getToken);
-  token.current = getToken;
-  const [list, setList] = useState(() => readRounds(db, owner));
-  const [result, setResult] = useState(initial);
-  const [pending, setPending] = useState(true);
-  const schedule = useRef<ReturnType<typeof scheduler> | null>(null);
-  const reload = () => setList(readRounds(db, owner));
-  // Only a user-initiated refresh should show the pull-down spinner.
-  const [refreshing, setRefreshing] = useState(false);
-  function refresh() {
-    if (!schedule.current) return;
-    setRefreshing(true);
-    schedule.current.refresh();
+  const api = (signal: AbortSignal) => client(owner, () => getToken(), signal);
+  const { data, status, refresh, run } = useOnlineData<Entry[]>([], (signal, previous) =>
+    history(api(signal), previous, activityIds(db, owner)),
+  );
+
+  async function create(round: Round) {
+    const id = newRoundId(randomUUID);
+    const next = { ...round, playedOn: playedOn(round), id };
+    const ok = await run(async (signal, entries) => [
+      await saveEntry(api(signal), next),
+      ...entries,
+    ]);
+    return ok ? id : null;
   }
+
   function save(round: Round) {
-    saveRound(db, owner, round);
-    reload();
-    schedule.current?.edit(round.id);
-  }
-  function remove(id: string) {
-    deleteRound(db, owner, id);
-    reload();
-    schedule.current?.edit(id);
-  }
-  function choose(conflict: Conflict, phone: boolean) {
-    if (!phone && !conflict.cloud) remove(conflict.id);
-    else {
-      resolve(db, owner, conflict, phone);
-      reload();
-      schedule.current?.edit(conflict.id);
-    }
-    setResult((previous) => ({
-      ...previous,
-      conflicts: previous.conflicts.filter((c) => c.id !== conflict.id),
-    }));
-  }
-  useEffect(() => {
-    const queue = scheduler(
-      (signal, id) =>
-        syncRounds(
-          {
-            db,
-            owner,
-            uuid: randomUUID,
-            signal,
-            changed: reload,
-            api: client(owner, () => token.current(), signal),
-          },
-          id,
-        ),
-      (next, busy) => {
-        setResult(next);
-        setPending(busy);
-        if (!busy) setRefreshing(false);
-      },
-      () => pendingIds(db, owner),
-    );
-    schedule.current = queue;
-    const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") queue.refresh();
+    return run(async (signal, entries) => {
+      const old = entries.find((item) => item.round.id === round.id);
+      if (!old) throw Error("Round missing");
+      const saved = await saveEntry(api(signal), round, old);
+      return entries.map((item) => item === old ? saved : item);
     });
-    queue.refresh();
-    return () => {
-      queue.stop();
-      schedule.current = null;
-      sub.remove();
-    };
-  }, [owner]);
-  return { list, save, remove, refresh, refreshing, pending, choose, ...result };
+  }
+
+  function remove(id: string) {
+    return run(async (signal, entries) => {
+      const old = entries.find((item) => item.round.id === id);
+      if (!old) throw Error("Round missing");
+      await api(signal).remove(old.remote, old.version);
+      deleteActivity(db, owner, id);
+      return entries.filter((item) => item !== old);
+    });
+  }
+
+  return { list: sortedRounds(data), create, save, remove, refresh, status,
+    refreshing: status === "loading" };
 }

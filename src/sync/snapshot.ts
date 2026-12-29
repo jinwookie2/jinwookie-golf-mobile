@@ -105,19 +105,3 @@ export function decode(row: Snapshot, local?: Round): Round {
     hole,
   };
 }
-
-// PostgreSQL JSONB does not keep key order.
-export function equal(a: unknown, b: unknown) {
-  function canonical(value: unknown): string {
-    return JSON.stringify(value, (_, v) =>
-      v && typeof v === "object" && !Array.isArray(v)
-        ? Object.fromEntries(
-            Object.keys(v)
-              .sort()
-              .map((k) => [k, v[k]]),
-          )
-        : v,
-    );
-  }
-  return canonical(a) === canonical(b);
-}

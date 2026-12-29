@@ -5,15 +5,6 @@ import { Button } from "../shared/Button";
 import { randomUUID } from "expo-crypto";
 import type { useBag } from "../../useBag";
 import { parseClub, type Club } from "../../bag";
-function describeClub(c: Club) {
-  return [
-    c.name,
-    c.carry === null ? "" : c.carry + " yd",
-    c.loft === null ? "" : c.loft + "°",
-  ]
-    .filter(Boolean)
-    .join(" ");
-}
 export function Bag({
   sync,
   close,
@@ -22,12 +13,8 @@ export function Bag({
   close: () => void;
 }) {
   const s = useStyles();
-  const { clubs, update, status, resolve, refresh, remote, setEditing } = sync;
-  const [editing, selectClub] = useState<Club>();
-  function edit(club?: Club) {
-    setEditing(!!club);
-    selectClub(club);
-  }
+  const { clubs, update } = sync;
+  const [editing, edit] = useState<Club>();
   const [name, label] = useState("");
   const [carry, yards] = useState("");
   const [loft, degrees] = useState("");
@@ -39,13 +26,10 @@ export function Bag({
     degrees(c.loft?.toString() ?? "");
     show("");
   }
-  function commit(next: Club[]) {
-    try {
-      update(next);
+  async function commit(next: Club[]) {
+    if (await update(next)) {
       edit(undefined);
       show("");
-    } catch {
-      show("Couldn’t save this bag. Try again.");
     }
   }
   function move(index: number, offset: number) {
@@ -136,30 +120,6 @@ export function Bag({
   return (
     <>
       <Text style={s.title}>My Bag · {clubs.length}</Text>
-      {status === "conflict" ? (
-        <View style={s.hero}>
-          <Text style={s.warn}>Choose which bag to keep on both devices.</Text>
-          <Text style={s.caption}>
-            Phone · {clubs.map(describeClub).join(", ") || "Empty"}
-          </Text>
-          <Text style={s.caption}>
-            Web · {remote?.map(describeClub).join(", ") || "Empty"}
-          </Text>
-          <View style={s.row}>
-            <Button label="Keep phone bag" action={() => resolve(true)} />
-            <Button label="Use web bag" action={() => resolve(false)} />
-          </View>
-        </View>
-      ) : (
-        <Text style={s.caption}>
-          {status === "saved"
-            ? "Synced with your account"
-            : status === "syncing"
-              ? "Syncing…"
-              : "Saved on this phone. Sync will retry."}
-        </Text>
-      )}
-      {status === "offline" && <Button label="Retry sync" action={refresh} />}
       <Text style={s.caption}>
         Tap a club to edit it. Use the arrows to change shot button order.
       </Text>

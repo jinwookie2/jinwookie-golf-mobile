@@ -27,10 +27,12 @@ export function client(
       if (!jwt || signal.aborted || controller.signal.aborted)
         throw Error("Session unavailable");
       const response = await fetch(base + path, {
+        cache: "no-store",
         method,
         signal: controller.signal,
         redirect: "error",
         headers: {
+          "Cache-Control": "no-cache, no-store",
           Authorization: "Bearer " + jwt,
           "X-Golf-Account": owner,
           "Content-Type": "application/json",

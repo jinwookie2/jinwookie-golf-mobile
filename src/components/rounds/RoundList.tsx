@@ -1,10 +1,9 @@
 import React from "react";
-import { View, Text, Switch } from "react-native";
+import { View, Text } from "react-native";
 import { useStyles } from "../shared/styles";
 import { Button } from "../shared/Button";
 import type { Course } from "../../sync/snapshot";
 import { summary, startRound, type Round } from "../../round";
-import { roundSteps } from "../../activity";
 import { confirmDelete } from "./confirmDelete";
 import { date } from "./date";
 
@@ -17,10 +16,9 @@ export function CoursePicker({
   courses: Course[];
   course: Course;
   select: (course: Course) => void;
-  start: (r: Round, trackSteps: boolean) => void;
+  start: (r: Round) => void;
 }) {
   const s = useStyles();
-  const [trackSteps, setTrackSteps] = React.useState(true);
   return (
     <>
       <Text style={s.kicker}>BERGEN COUNTY / NJ</Text>
@@ -33,13 +31,6 @@ export function CoursePicker({
           action={() => select(c)}
         />
       ))}
-      <View style={s.row}>
-        <Text style={s.line}>Track steps</Text>
-        <Switch accessibilityLabel="Track steps" value={trackSteps} onValueChange={setTrackSteps} />
-      </View>
-      {trackSteps && (
-        <Text style={s.caption}>Steps stay on this phone. Keep the app open for best results.</Text>
-      )}
       <Text style={s.caption}>Start from a tee</Text>
       {course.tees.map((t) => (
         <Button
@@ -51,7 +42,7 @@ export function CoursePicker({
             " yd"
           }
           action={() => {
-            start({ ...startRound(course.name, t), courseId: course.id }, trackSteps);
+            start({ ...startRound(course.name, t), courseId: course.id });
           }}
         />
       ))}
@@ -79,7 +70,6 @@ export function RoundList({
       )}
       {list.map((r) => {
         const totals = summary(r);
-        const steps = roundSteps(r.id);
         const shots = Object.values(r.marks).reduce(
           (sum, ms) => sum + ms.filter((m, i) => m.club && ms[i + 1]).length,
           0,
@@ -97,7 +87,6 @@ export function RoundList({
             </Text>
             <Text style={s.caption}>
               {shots} tracked shots · {totals.stat("putts").total ?? "—"} putts
-              {steps !== undefined && ` · ${steps.toLocaleString()} steps`}
             </Text>
             <View style={s.row}>
               <Button
